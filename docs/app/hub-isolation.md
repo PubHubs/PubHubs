@@ -24,17 +24,30 @@ The `postMessage` origin checks don't help there: same-origin frames can call ea
 
 ## Design
 
-Each hub gets its own origin, `<label>.hubs.pubhubs-app.invalid`, with the shell's scheme
-(`https://` on Android, `capacitor://` on iOS).
+Each hub gets its own origin under the shell's host, with the shell's scheme:
+
+| | Shell | Hub |
+| --- | --- | --- |
+| Android | `https://pubhubs-app.invalid` | `https://<label>.hubs.pubhubs-app.invalid` |
+| iOS | `capacitor://app-shell.pubhubs.net` | `capacitor://<label>.hubs.app-shell.pubhubs.net` |
+
+The Android host comes from `server.hostname` in `capacitor.config.ts`; iOS overrides it in
+`ios/App/App/PubHubsBridgeViewController.swift`.
 
 - **The label** is the hub ID (32 random bytes, in unpadded base64url) as lowercase unpadded base32:
   hostnames are case-insensitive, and 52 characters fit in a 63-character DNS label. The hub client
   (`hub-client/src/logic/utils/nativeHubOrigin.ts`) and the hub server
   (`pubhubs_hub/modules/pubhubs/_native_app.py`) compute it, with the same test vectors in their
   unit tests. Android doesn't compute it; it only checks that a host has the label's shape.
-- **Same site, different origin.** `.invalid` isn't on the Public Suffix List, so every hub origin is
-  same-site with the shell. That keeps hub storage from being treated as third-party (which would
-  break IndexedDB), while the same-origin policy still keeps the origins apart.
+- **Same site, different origin.** Every hub origin is same-site with the shell. That keeps hub
+  storage from being treated as third-party, which gives no persistent IndexedDB, while the
+  same-origin policy still keeps the origins apart. The two platforms get there differently:
+  - Android: Chromium treats an unknown TLD such as `.invalid` as a public suffix, so the site is
+    `pubhubs-app.invalid`.
+  - iOS: WebKit only counts known TLDs, so under `.invalid` every host would be a site of its own.
+    Hence the real domain: the site is `pubhubs.net`. A real host is safe there, because no web page
+    can have a `capacitor://` origin. The app's frames are also same-site with `*.pubhubs.net`
+    servers such as PubHubs Central, which is harmless as long as those don't rely on cookies.
 - **Serving.**
   - Android: Capacitor's local server only serves its own host, so `HubOriginWebViewClient`
     (installed in `MainActivity`) serves `/hub/*` from the bundled assets for `https` hub hosts. It
@@ -95,6 +108,10 @@ For DevTools where `chrome://inspect` doesn't work, as on GrapheneOS, see
 
 ## Known gaps
 
+- **Persistent storage for hubs on iOS is not checked on a device yet.** The iOS run of 26 October
+  2026 found that hubs under `.invalid` got no persistent IndexedDB, because WebKit made every hub
+  origin a site of its own; see the [iOS test plan](ios-isolation-test.md#results). iOS now runs on
+  `app-shell.pubhubs.net` instead; test 1 of the plan has to be run again.
 - **The iOS native bridge.** The first iOS run (22 September 2026) found Capacitor's bridge handler in
   every hub frame. Capacitor registers its `bridge` message handler with
   `WKUserContentController.add(_:name:)`, which exposes `window.webkit.messageHandlers.bridge` to
@@ -104,7 +121,7 @@ For DevTools where `chrome://inspect` doesn't work, as on GrapheneOS, see
   them. Capacitor's script also runs in
   every frame on iOS, so `Capacitor.isNativePlatform()` is `true` in hub frames. This was already so
   with hubs loaded from their own domains. The fix is native: drop bridge messages unless
-  `frameInfo.isMainFrame` and `frameInfo.securityOrigin.host == "pubhubs-app.invalid"`, for example
+  `frameInfo.isMainFrame` and `frameInfo.securityOrigin.host == "app-shell.pubhubs.net"`, for example
   in a replacement for Capacitor's delegation handler (an `open` class, created in
   `CAPBridgeViewController`).
 - **The Android bridge fallback.** Capacitor only offers the bridge to the shell's origin and the main
@@ -115,10 +132,9 @@ For DevTools where `chrome://inspect` doesn't work, as on GrapheneOS, see
 
 ## Still open
 
-- IndexedDB on the hub origins doesn't persist on iOS: WebKit treats them as third-party to the shell
-  (`document.hasStorageAccess()` is `false` there), so the hub client runs from memory. The navigation
-  and wrong-server checks passed; see the [iOS test plan](ios-isolation-test.md#results) (iPhone 8 on
-  iOS 16.7 and the iOS 26.2 simulator).
+- Run test 1 of the [iOS test plan](ios-isolation-test.md) again, on `app-shell.pubhubs.net`. The
+  navigation and wrong-server checks already passed (iPhone 8 on iOS 16.7 and the iOS 26.2
+  simulator).
 - Fix the iOS native bridge gap.
 - External hubs need a release with the CORS change before their users can use them in the app; see
   [What hubs need for the app](README.md#what-hubs-need-for-the-app).

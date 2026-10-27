@@ -160,6 +160,11 @@ describe('MessageBox Store', () => {
 			expect(messageboxChild.isReady('parentFrame')).toBe(false);
 		});
 
+		test('does not trust the iOS shell host on the web', () => {
+			dispatchSettingsReply('https://app-shell.pubhubs.net'); // a real domain: only its capacitor:// origin is the app's
+			expect(messageboxChild.isReady('parentFrame')).toBe(false);
+		});
+
 		test('a PARENT never trusts a native-shell origin as a stand-in for its configured child URL', () => {
 			vi.stubGlobal('self', 'parent');
 			messageboxParent.init(MessageBoxType.Parent);

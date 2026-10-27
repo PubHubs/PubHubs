@@ -8,8 +8,8 @@ passed them all. Fill in the results at the bottom when you run them.
 - Web Inspector on (iPhone: **Settings → Apps → Safari → Advanced**; Mac: **Safari → Settings → Advanced → Show features for web developers**).
 - Two test hubs and PHC running, `npm run cap:run:ios`, log in, open both hubs once, leave hub 0 open.
 - **Safari → Develop → [iPhone] → PubHubs**. Pick the context next to the console prompt and check it with `location.origin`:
-    - shell: `capacitor://pubhubs-app.invalid`
-    - hub 0: `capacitor://<label>.hubs.pubhubs-app.invalid`
+    - shell: `capacitor://app-shell.pubhubs.net`
+    - hub 0: `capacitor://<label>.hubs.app-shell.pubhubs.net`
 
 ## 1. IndexedDB persists on the hub origins
 
@@ -46,7 +46,7 @@ Force-quit the app, relaunch, open hub 0, and in **hub 0**:
 })();
 ```
 
-**Pass:** both runs list `matrix-js-sdk:pubhubs-db-…`, and the marker shows the time from before the restart. Clean up with `indexedDB.deleteDatabase('isolation-probe')`.
+**Pass:** both runs list `matrix-js-sdk:pubhubs-db-…`, the marker shows the time from before the restart, and `await document.hasStorageAccess()` is `true` in hub 0. Clean up with `indexedDB.deleteDatabase('isolation-probe')`.
 
 ## 2. The shell can't be navigated to a hub
 
@@ -79,6 +79,8 @@ location.search = q.toString();
 
 ## Results
 
+This run was on `pubhubs-app.invalid`, before iOS moved to `app-shell.pubhubs.net` because of test 1.
+
 Date: 26 October 2026 Device / iOS: iPhone 8 / iOS 16.7.16, and iPhone 11 simulator / iOS 26.2 Commit: 80ac65995
 
 Both gave the same results.
@@ -100,3 +102,9 @@ The other checks from the [Android table](hub-isolation.md#checks-on-android), o
 | The shell can't read `contentWindow.document` of hub frames | ✅ |
 | A hub frame loaded on another hub's origin, with its own `hubId`: "hub-client refuses to start" | ✅ |
 | No native bridge in hub frames | ❌ `Capacitor.isNativePlatform()` is `true` and `webkit.messageHandlers.bridge` exists. A hub frame's `StatusBar.getInfo` and `Filesystem.readdir` calls ran natively; the replies went to the shell. |
+
+**Why test 1 fails.** WebKit decides the site of a host with `RegistrableDomain`, which falls back to
+the whole host when `topPrivatelyControlledDomain` finds no public suffix in it. On Apple platforms
+only known TLDs count (`isPublicSuffixCF`), and `.invalid` isn't one, so every hub origin is a site of
+its own. Chromium's suffix list treats an unknown TLD as a public suffix (the `*` rule), so on Android
+the hubs are same-site with the shell, as intended.

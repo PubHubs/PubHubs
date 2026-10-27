@@ -3,17 +3,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * A hostname the app owns exclusively — WebViewLocalServer (Android) / WKURLSchemeHandler (iOS) intercept
- * requests to this (scheme, host) pair locally. '.invalid' is reserved by RFC 2606 to never be a
- * resolvable TLD, so no ordinary browser page can ever be served under this origin, which is what makes
- * hub-client's NATIVE_SHELL_ORIGINS check (hub-client/src/stores/messagebox.ts) safe to trust
- * unconditionally.
+ * A hostname the app owns exclusively — WebViewLocalServer (Android) intercepts requests to this
+ * (scheme, host) pair locally. '.invalid' is reserved by RFC 2606 to never be a resolvable TLD, so no
+ * ordinary browser page can ever be served under this origin, which is what makes hub-client's
+ * NATIVE_SHELL_ORIGINS check (hub-client/src/stores/messagebox.ts) safe to trust unconditionally.
+ *
+ * iOS runs on 'app-shell.pubhubs.net' instead, set natively in
+ * ios/App/App/PubHubsBridgeViewController.swift: WebKit gives hub frames under '.invalid' no persistent
+ * storage.
  *
  * If you change this value, also update NATIVE_SHELL_ORIGINS to match — see the security note there.
  */
 const NATIVE_SHELL_APP_HOSTNAME = 'pubhubs-app.invalid';
 
-// Each hub's bundled hub-client runs on a subdomain of this, '<label>.hubs.pubhubs-app.invalid', so hubs
+// Each hub's bundled hub-client runs on a subdomain of the shell's host, '<label>.hubs.<host>', so hubs
 // are isolated from the app and from each other. These are not in allowNavigation on purpose: see
 // android/.../HubOriginWebViewClient.java, which serves them, and hub-client's nativeHubOrigin.ts.
 
