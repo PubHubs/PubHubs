@@ -31,8 +31,10 @@ import java.util.Locale;
  * it. Capacitor ignores that error, so the button simply appears dead.
  *
  * <p>This plugin fixes that. Capacitor lets a plugin claim a link before it
- * handles the link itself, so we claim the Yivi ones, open them the right way,
- * and send an event to the client if the device has no app that can take them.
+ * handles the link itself, so we claim the Yivi ones and open them the right
+ * way. If the device has no app that can take them, we open Yivi's page in the
+ * Play Store, as Chrome does for an intent link to an app that isn't
+ * installed, and send an event to the client.
  *
  * <p>Only Android uses these intent links; on iOS the Yivi client hands out a
  * normal https link instead.
@@ -103,12 +105,32 @@ public class LinkHandlerPlugin extends Plugin {
         try {
             getContext().startActivity(intent);
         } catch (ActivityNotFoundException e) {
+            openYiviInStore();
             JSObject data = new JSObject();
             data.put("url", url.toString());
             notifyListeners(EVENT_NO_HANDLER, data);
         }
 
         return true;
+    }
+
+    /**
+     * Opens Yivi's page in the Play Store app, or on the Play Store website on
+     * a device without it, so the button doesn't seem to do nothing.
+     */
+    private void openYiviInStore() {
+        String[] storeLinks = {
+            "market://details?id=" + YIVI_PACKAGE,
+            "https://play.google.com/store/apps/details?id=" + YIVI_PACKAGE,
+        };
+        for (String link : storeLinks) {
+            try {
+                getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+                return;
+            } catch (ActivityNotFoundException ignored) {
+                // Try the next one.
+            }
+        }
     }
 
     private String lowercase(String value) {
