@@ -245,7 +245,7 @@ const nl = {
 		mascot_alt: '{0}-mascotte',
 		login_again: 'Je bent uitgelogd. Log opnieuw in om verder te gaan.',
 		loading_yivi: 'Yivi laden...',
-		yivi_app_missing: 'De Yivi app kon niet worden geopend. Controleer of de app geïnstalleerd is en probeer het opnieuw.',
+		yivi_app_missing: 'Voor PubHubs heb je de Yivi app nodig, maar die kon niet worden geopend. Installeer Yivi en probeer het opnieuw.',
 	},
 	review_mode: {
 		enter_title: 'Overschakelen naar de review-omgeving?',
