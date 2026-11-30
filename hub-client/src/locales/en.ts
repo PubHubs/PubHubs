@@ -259,7 +259,7 @@ const en = {
 		mascot_alt: '{0} mascot',
 		login_again: 'You have been logged out. Please log in again to continue.',
 		loading_yivi: 'Loading Yivi...',
-		yivi_app_missing: 'Could not open the Yivi app. Please make sure it is installed, then try again.',
+		yivi_app_missing: 'PubHubs needs the Yivi app, but it could not be opened. Please install Yivi, then try again.',
 	},
 	review_mode: {
 		enter_title: 'Switch to the review environment?',
