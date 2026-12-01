@@ -60,7 +60,8 @@ class HubClientApi(object):
         self.module_api = api
         # We need the private fields for account data to set widgets
         self.room_creation_handler = synapse.handlers.room.RoomCreationHandler(api._hs)
-        self.room_shutdown_handler = synapse.handlers.room.RoomShutdownHandler(api._hs)
+        self.room_shutdown_handler = api._hs.get_room_shutdown_handler()
+        self.pagination_handler = api._hs.get_pagination_handler()
 
         run_in_background(self.store.create_tables)
 
@@ -80,6 +81,7 @@ class HubClientApi(object):
                 self.module_api,
                 self.room_creation_handler,
                 self.room_shutdown_handler,
+                self.pagination_handler,
             ),
         )
 

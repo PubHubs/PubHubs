@@ -1,5 +1,6 @@
 from typing import Optional, List, Tuple, Mapping, Collection
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, Mock, patch
 
 import sys
 
@@ -232,10 +233,20 @@ class FakeRoomShutdownHandler:
     pass
 
 
+class FakePaginationHandler:
+    pass
+
+
 class FakeHs:
     hostname = "hostname"
     def get_clock(self):
         return FakeClock()
+
+    def get_room_shutdown_handler(self):
+        return FakeRoomShutdownHandler()
+
+    def get_pagination_handler(self):
+        return FakePaginationHandler()
 
     def get_server_notices_manager(self):
         return FakeNoticesManager()
@@ -507,6 +518,7 @@ class TestAsync(IsolatedAsyncioTestCase):
             FakeModuleApi(),
             FakeRoomCreationHandler(),
             FakeRoomShutdownHandler(),
+            FakePaginationHandler(),
         )
         
         for method in [
@@ -522,6 +534,40 @@ class TestAsync(IsolatedAsyncioTestCase):
 
             with self.assertRaises((AttributeError, PermissionError)):
                 await method({})
+
+
+@patch("pubhubs._secured_rooms_web.respond_with_json", Mock())
+@patch("pubhubs._secured_rooms_web.parse_string", Mock(return_value="!room"))
+class TestSecuredRoomDelete(IsolatedAsyncioTestCase):
+    async def delete(self, purge_error=None):
+        """Runs the DELETE handler and records the steps it took in self.steps, also when it raises."""
+        calls = Mock()
+        calls.attach_mock(AsyncMock(), "shutdown_room")
+        calls.attach_mock(AsyncMock(side_effect=purge_error), "purge_room")
+        calls.attach_mock(AsyncMock(), "delete_secured_room")
+        store = Mock(get_secured_room=AsyncMock(return_value="room"), delete_secured_room=calls.delete_secured_room)
+        servlet = SecuredRoomsServlet(
+            Mock(allowed_origins=[]),
+            store,
+            None,
+            None,
+            Mock(shutdown_room=calls.shutdown_room),
+            Mock(purge_room=calls.purge_room),
+        )
+        try:
+            # Skips user_validator, which is covered by test_routes_secured
+            await SecuredRoomsServlet._async_render_DELETE.__wrapped__(servlet, Mock(), "@admin:domain")
+        finally:
+            self.steps = [call[0] for call in calls.mock_calls]
+
+    async def test_shuts_down_purges_then_removes_row(self):
+        await self.delete()
+        self.assertEqual(self.steps, ["shutdown_room", "purge_room", "delete_secured_room"])
+
+    async def test_keeps_row_when_purge_fails(self):
+        with self.assertRaises(ValueError):
+            await self.delete(purge_error=ValueError)
+        self.assertEqual(self.steps, ["shutdown_room", "purge_room"])
 
 
 class TestSpamChecker(IsolatedAsyncioTestCase):

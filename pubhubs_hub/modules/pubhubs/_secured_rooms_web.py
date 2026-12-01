@@ -2,9 +2,10 @@ import json
 import traceback
 import logging
 from dataclasses import dataclass, asdict
+from typing import TYPE_CHECKING
 
 from synapse.api.errors import Codes, LoginError
-from synapse.handlers.room import RoomCreationHandler, RoomShutdownHandler
+from synapse.handlers.room import RoomCreationHandler, RoomShutdownHandler, ShutdownRoomParams
 from synapse.http.server import DirectServeJsonResource, respond_with_json
 from synapse.http.servlet import parse_json_object_from_request, parse_string
 from synapse.http.site import SynapseRequest
@@ -18,6 +19,10 @@ from ._constants import HUB_ADMIN, USER
 from ._secured_rooms_class import SecuredRoom
 from ._store import HubStore
 
+if TYPE_CHECKING:
+    # Importing it at runtime outside a running Synapse hits a circular import in synapse.handlers.pagination.
+    from synapse.handlers.pagination import PaginationHandler
+
 logger = logging.getLogger(__name__)
 
 class SecuredRoomsServlet(DirectServeJsonResource):
@@ -30,6 +35,7 @@ class SecuredRoomsServlet(DirectServeJsonResource):
         api: ModuleApi,
         room_creation_handler: RoomCreationHandler,
         room_shutdown_handler: RoomShutdownHandler,
+        pagination_handler: "PaginationHandler",
     ):
         super().__init__()
         self._config = config
@@ -37,6 +43,7 @@ class SecuredRoomsServlet(DirectServeJsonResource):
         self._module_api = api
         self._room_creation_handler = room_creation_handler
         self._room_shutdown_handler = room_shutdown_handler
+        self._pagination_handler = pagination_handler
 
     @user_validator(HUB_ADMIN)
     async def _async_render_GET(self, request: SynapseRequest, user_id: str):
@@ -88,7 +95,7 @@ class SecuredRoomsServlet(DirectServeJsonResource):
             respond_with_json(request, 400, {"errors": "No room with that id"}, True)
 
 
-    # Will shut down the room as well.
+    # Will shut down and purge the room as well.
     @user_validator(HUB_ADMIN)
     async def _async_render_DELETE(self, request: SynapseRequest, user_id: str):
         """Delete a secured room"""
@@ -103,13 +110,24 @@ class SecuredRoomsServlet(DirectServeJsonResource):
             return
 
         current_room = await self._store.get_secured_room(room_id)
-        if current_room:
-            shutdownParams:ShutdownRoomParams = {'block' : True,'purge' : True,'force_purge' : False,'requester_user_id':user_id,'new_room_user_id': None,'new_room_name': None,'message': None}
-            await self._room_shutdown_handler.shutdown_room(current_room.room_id, shutdownParams)
-            await self._store.delete_secured_room(current_room)
-            respond_with_json(request, 200, {"deleted": f"{current_room.room_id}"}, True)
-        else:
+        if not current_room:
             respond_with_json(request, 400, {"errors": f"No room with that id"}, True)
+            return
+
+        shutdown_params: ShutdownRoomParams = {
+            "block": True,
+            "purge": True,
+            "force_purge": False,
+            "requester_user_id": user_id,
+            "new_room_user_id": None,
+            "new_room_name": None,
+            "message": None,
+        }
+        await self._room_shutdown_handler.shutdown_room(room_id, shutdown_params)
+        await self._pagination_handler.purge_room(room_id, force=False)
+
+        await self._store.delete_secured_room(current_room)
+        respond_with_json(request, 200, {"deleted": room_id}, True)
 
 class NoticesServlet(DirectServeJsonResource):
     def __init__(self, server_notices_user: str):
