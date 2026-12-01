@@ -13,11 +13,13 @@ More detail:
 ## How it fits together
 
 - **The shell** is the global client, built with `npm run build:global:native` and served by
-  Capacitor from `https://pubhubs-app.invalid` (Android) or `capacitor://pubhubs-app.invalid`
-  (iOS). `.invalid` is reserved, so no web page can ever have this origin.
+  Capacitor from `https://pubhubs-app.invalid` (Android) or `capacitor://app-shell.pubhubs.net`
+  (iOS). No web page can ever have either origin: `.invalid` is reserved, and `capacitor://` is the
+  app's own scheme.
 - **The hub client** is bundled under `/hub/` (`npm run build:hub:native`) instead of loaded from
-  each hub's own domain. Every hub gets its own origin, `<label>.hubs.pubhubs-app.invalid`, with the
-  label derived from the hub ID; see [Hub isolation](hub-isolation.md). The shell gives a hub frame
+  each hub's own domain. Every hub gets its own origin under the shell's host,
+  `<label>.hubs.pubhubs-app.invalid` or `<label>.hubs.app-shell.pubhubs.net`, with the label derived
+  from the hub ID; see [Hub isolation](hub-isolation.md). The shell gives a hub frame
   its server (`HUB_URL`) and the shell's origin (`PARENT_URL`) in the frame's query string.
 - **The configuration** is `client-config.js`, as on the web. It only names PubHubs Central
   (`PHC_URL`) and the global client (`PUBHUBS_URL`); everything else, such as the hubs and the Yivi
@@ -109,7 +111,8 @@ in a debug build's console makes servers look unreachable; see [Offline](offline
 
 - **A hub only answers the app's hub origins from a release with
   `pubhubs_hub/modules/pubhubs/_native_app.py`.** That module adds the hub's two app origins
-  (`https://` and `capacitor://` `<label>.hubs.pubhubs-app.invalid`) to `allowed_origins`, once the
+  (`https://<label>.hubs.pubhubs-app.invalid` and `capacitor://<label>.hubs.app-shell.pubhubs.net`)
+  to `allowed_origins`, once the
   hub knows its own ID from PubHubs Central.
 - **On an older hub, only the Matrix API works in the app.** Synapse allows any origin there, so
   joining rooms and chatting work, but consent, hub settings, secured rooms and the other PubHubs
@@ -257,7 +260,7 @@ Setting up for a review:
 
 - **Video calls on a real device** don't work in development: the test hubs give the browser
   `LIVEKIT_URL` as `http://localhost:<port>`, which a phone can't reach.
-- **The iOS native bridge** is reachable from hub frames; see
+- **The iOS bridge filter** (`PubHubsBridgeViewController`) is not tested on a device yet; see
   [Hub isolation](hub-isolation.md#known-gaps).
 - **iOS release builds** keep `NSAllowsLocalNetworking` and the `localhost` App Transport Security
   exception from `Info.template.plist`. `cap:sync:ios:release` only removes the networkhost address.

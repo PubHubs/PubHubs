@@ -1,7 +1,7 @@
 """The origins under which the PubHubs native app runs this hub's hub client.
 
 The app bundles the hub client and serves it for every hub on an origin of its own,
-<label>.hubs.pubhubs-app.invalid, with the label derived from the hub id.  The same label is
+<label>.hubs.<app host>, with the label derived from the hub id.  The same label is
 computed by hub-client (src/logic/utils/nativeHubOrigin.ts); keep the two in sync (their tests
 share test vectors).  The Android app (HubOriginWebViewClient.java) only checks a host's shape.
 
@@ -12,10 +12,13 @@ import base64
 
 from ._base64url import b64url_decode
 
-NATIVE_HUB_HOST_SUFFIX = ".hubs.pubhubs-app.invalid"
-
-# The app serves its pages over 'https' on Android and 'capacitor' on iOS (capacitor.config.ts).
-NATIVE_APP_SCHEMES = ("https", "capacitor")
+# The app serves its pages over 'https' on Android and 'capacitor' on iOS (capacitor.config.ts), and
+# on a different host: WebKit gives frames under '.invalid' no persistent storage, so iOS uses a real
+# domain (ios/App/App/PubHubsBridgeViewController.swift).
+NATIVE_HUB_HOST_SUFFIXES = {
+    "https": ".hubs.pubhubs-app.invalid",
+    "capacitor": ".hubs.app-shell.pubhubs.net",
+}
 
 _own_hub_id = None
 
@@ -32,8 +35,8 @@ def native_hub_label(hub_id):
 
 
 def native_hub_origins(hub_id):
-    host = native_hub_label(hub_id) + NATIVE_HUB_HOST_SUFFIX
-    return [f"{scheme}://{host}" for scheme in NATIVE_APP_SCHEMES]
+    label = native_hub_label(hub_id)
+    return [f"{scheme}://{label}{suffix}" for scheme, suffix in NATIVE_HUB_HOST_SUFFIXES.items()]
 
 
 def own_native_hub_origins():

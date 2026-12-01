@@ -54,14 +54,16 @@ import { type Theme, type TimeFormat, useSettings } from '@hub-client/stores/set
  * native app (see nativeHubOrigin.ts) a CHILD trusts only these, see startCommunication. Only the CHILD
  * does: the PARENT is given each hub's origin as `url` and matches it exactly.
  *
- * SECURITY: 'pubhubs-app.invalid' is deliberately not a generic hostname like 'localhost' — '.invalid'
- * is reserved by RFC 2606 to never be resolvable, so only this app's own WebViewLocalServer (Android) /
- * WKURLSchemeHandler (iOS) can ever produce these origins (see capacitor.config.ts). 'localhost', used
- * here previously, let a local attacker impersonate the native shell and receive a hub's access token —
- * do NOT change this back. If you change capacitor.config.ts's server.hostname, update both entries below.
+ * SECURITY: these are deliberately not generic origins like 'http://localhost', which let a local attacker
+ * impersonate the native shell and receive a hub's access token — do NOT change this back. On Android,
+ * '.invalid' is reserved by RFC 2606 to never be resolvable, so only the app's own WebViewLocalServer can
+ * produce 'https://pubhubs-app.invalid' (see capacitor.config.ts). On iOS the host is a real domain (see
+ * ios/App/App/PubHubsBridgeViewController.swift), but no web page can have a 'capacitor://' origin: only
+ * the app's own WKURLSchemeHandler. Never add the 'https://' origin of the iOS host. If you change either
+ * hostname, update its entry below.
  */
 const NATIVE_SHELL_ORIGINS = [
-	'capacitor://pubhubs-app.invalid', // iOS (capacitor.config.ts: iosScheme 'capacitor', hostname 'pubhubs-app.invalid')
+	'capacitor://app-shell.pubhubs.net', // iOS (capacitor.config.ts: iosScheme 'capacitor'; hostname set in PubHubsBridgeViewController.swift)
 	'https://pubhubs-app.invalid', // Android (capacitor.config.ts: androidScheme 'https', hostname 'pubhubs-app.invalid')
 ];
 

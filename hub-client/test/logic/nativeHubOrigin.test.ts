@@ -5,7 +5,8 @@ import { assertNativeHubOriginMatchesHubId, nativeHubLabel, nativeHubOrigin } fr
 // Same vectors as pubhubs_hub/test/native_app_test.py, so both sides derive the same label.
 const HUB_ID = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8'; // bytes 0..31
 const LABEL = 'aaaqeayeaudaocajbifqydiob4ibceqtcqkrmfyydenbwha5dypq';
-const HOST = `${LABEL}.hubs.pubhubs-app.invalid`;
+const HOST = `${LABEL}.hubs.pubhubs-app.invalid`; // Android
+const IOS_HOST = `${LABEL}.hubs.app-shell.pubhubs.net`;
 
 describe('nativeHubLabel', () => {
 	test('matches the known vectors', () => {
@@ -25,15 +26,20 @@ describe('nativeHubLabel', () => {
 });
 
 describe('nativeHubOrigin', () => {
-	test('uses the app shell scheme', () => {
+	test('uses the app shell scheme and its host', () => {
 		expect(nativeHubOrigin(HUB_ID, 'https:')).toBe(`https://${HOST}`);
-		expect(nativeHubOrigin(HUB_ID, 'capacitor:')).toBe(`capacitor://${HOST}`);
+		expect(nativeHubOrigin(HUB_ID, 'capacitor:')).toBe(`capacitor://${IOS_HOST}`);
+	});
+
+	test('refuses other schemes', () => {
+		expect(() => nativeHubOrigin(HUB_ID, 'http:')).toThrow();
 	});
 });
 
 describe('assertNativeHubOriginMatchesHubId', () => {
 	test('accepts the origin of its own hub', () => {
 		expect(() => assertNativeHubOriginMatchesHubId(HOST, HUB_ID)).not.toThrow();
+		expect(() => assertNativeHubOriginMatchesHubId(IOS_HOST, HUB_ID)).not.toThrow();
 	});
 
 	test('ignores hosts that are not native hub hosts', () => {
@@ -45,5 +51,6 @@ describe('assertNativeHubOriginMatchesHubId', () => {
 		expect(() => assertNativeHubOriginMatchesHubId(HOST, '__________________________________________8')).toThrow();
 		expect(() => assertNativeHubOriginMatchesHubId(HOST, null)).toThrow();
 		expect(() => assertNativeHubOriginMatchesHubId(HOST, 'not-an-id')).toThrow();
+		expect(() => assertNativeHubOriginMatchesHubId(IOS_HOST, '__________________________________________8')).toThrow();
 	});
 });
