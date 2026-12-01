@@ -112,18 +112,20 @@ For DevTools where `chrome://inspect` doesn't work, as on GrapheneOS, see
   2026 found that hubs under `.invalid` got no persistent IndexedDB, because WebKit made every hub
   origin a site of its own; see the [iOS test plan](ios-isolation-test.md#results). iOS now runs on
   `app-shell.pubhubs.net` instead; test 1 of the plan has to be run again.
-- **The iOS native bridge.** The first iOS run (22 September 2026) found Capacitor's bridge handler in
-  every hub frame. Capacitor registers its `bridge` message handler with
-  `WKUserContentController.add(_:name:)`, which exposes `window.webkit.messageHandlers.bridge` to
-  every frame, and `WebViewDelegationHandler.userContentController(_:didReceive:)` never looks at
-  `message.frameInfo`. A hub frame can therefore call native plugins (Filesystem, Share, ...),
-  confirmed on an iPhone 8 on 26 October 2026; the replies go to the main frame, so it can't read
-  them. Capacitor's script also runs in
-  every frame on iOS, so `Capacitor.isNativePlatform()` is `true` in hub frames. This was already so
-  with hubs loaded from their own domains. The fix is native: drop bridge messages unless
-  `frameInfo.isMainFrame` and `frameInfo.securityOrigin.host == "app-shell.pubhubs.net"`, for example
-  in a replacement for Capacitor's delegation handler (an `open` class, created in
-  `CAPBridgeViewController`).
+- **The iOS native bridge: filtered, not tested on a device yet.** The first iOS run (22 September
+  2026) found Capacitor's bridge handler in every hub frame. Capacitor registers its `bridge` message
+  handler with `WKUserContentController.add(_:name:)`, which exposes
+  `window.webkit.messageHandlers.bridge` to every frame, and
+  `WebViewDelegationHandler.userContentController(_:didReceive:)` never looks at `message.frameInfo`.
+  A hub frame could therefore call native plugins (Filesystem, Share, ...), confirmed on an iPhone 8
+  on 26 October 2026; the replies go to the main frame, so it can't read them. This was already so
+  with hubs loaded from their own domains. `PubHubsBridgeViewController.capacitorDidLoad()` now
+  replaces Capacitor's handler under the same name with `ShellOnlyMessageHandler`, which drops a
+  message unless `frameInfo.isMainFrame` and the sender's origin is `capacitor://app-shell.pubhubs.net`,
+  and otherwise passes it on to Capacitor's handler. The `bridge` handler still exists in hub frames,
+  so `Capacitor.isNativePlatform()` stays `true` there; what changes is that its calls do nothing.
+  The "No native bridge in hub frames" check of the [iOS test plan](ios-isolation-test.md) has to
+  be run again.
 - **The Android bridge fallback.** Capacitor only offers the bridge to the shell's origin and the main
   frame when the WebView supports `addWebMessageListener`. On an older WebView without it, Capacitor
   falls back to `addJavascriptInterface`, which every frame can reach.
@@ -135,6 +137,7 @@ For DevTools where `chrome://inspect` doesn't work, as on GrapheneOS, see
 - Run test 1 of the [iOS test plan](ios-isolation-test.md) again, on `app-shell.pubhubs.net`. The
   navigation and wrong-server checks already passed (iPhone 8 on iOS 16.7 and the iOS 26.2
   simulator).
-- Fix the iOS native bridge gap.
+- Run the "No native bridge in hub frames" check of the [iOS test plan](ios-isolation-test.md) again:
+  a hub frame's `Filesystem.readdir` must now do nothing.
 - External hubs need a release with the CORS change before their users can use them in the app; see
   [What hubs need for the app](README.md#what-hubs-need-for-the-app).

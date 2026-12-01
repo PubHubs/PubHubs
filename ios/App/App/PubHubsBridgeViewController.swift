@@ -1,4 +1,5 @@
 import Capacitor
+import WebKit
 
 /// The app's root view controller (Main.storyboard).
 ///
@@ -11,10 +12,60 @@ import Capacitor
 ///
 /// If you change this value, also update NATIVE_SHELL_ORIGINS and the hub host suffixes in hub-client
 /// (src/stores/messagebox.ts, src/logic/utils/nativeHubOrigin.ts) and pubhubs_hub's _native_app.py.
+///
+/// It also keeps hub frames away from the native bridge, see `ShellOnlyMessageHandler`.
 class PubHubsBridgeViewController: CAPBridgeViewController {
+    private static let shellScheme = "capacitor"
+    private static let shellHost = "app-shell.pubhubs.net"
+
     override func instanceDescriptor() -> InstanceDescriptor {
         let descriptor = super.instanceDescriptor()
-        descriptor.urlHostname = "app-shell.pubhubs.net"
+        descriptor.urlHostname = Self.shellHost
         return descriptor
+    }
+
+    /// Called once the web view and the bridge exist, before anything is loaded: put the filter in
+    /// front of Capacitor's `bridge` message handler.
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        guard let capacitorHandler = (bridge as? CapacitorBridge)?.webViewDelegationHandler,
+              let controller = webView?.configuration.userContentController else {
+            // Without the filter every frame could call native plugins, so don't carry on quietly.
+            fatalError("PubHubs: could not put the bridge filter in front of Capacitor's message handler")
+        }
+        controller.removeScriptMessageHandler(forName: "bridge")
+        controller.add(
+            ShellOnlyMessageHandler(forwardingTo: capacitorHandler, scheme: Self.shellScheme, host: Self.shellHost),
+            name: "bridge"
+        )
+    }
+}
+
+/// Capacitor registers its `bridge` message handler with `WKUserContentController.add(_:name:)`, which
+/// exposes `window.webkit.messageHandlers.bridge` to every frame, and its
+/// `userContentController(_:didReceive:)` never looks at `message.frameInfo`. A hub frame could
+/// therefore call native plugins (Filesystem, Share, ...).
+///
+/// This handler takes Capacitor's place under the same name and only passes on a message that comes
+/// from the main frame, on the app's own origin. Anything else is dropped without a reply, so a hub
+/// frame never gets a result or an error from the bridge.
+private final class ShellOnlyMessageHandler: NSObject, WKScriptMessageHandler {
+    private let capacitorHandler: WKScriptMessageHandler
+    private let scheme: String
+    private let host: String
+
+    init(forwardingTo capacitorHandler: WKScriptMessageHandler, scheme: String, host: String) {
+        self.capacitorHandler = capacitorHandler
+        self.scheme = scheme
+        self.host = host
+        super.init()
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        let origin = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, origin.`protocol` == scheme, origin.host == host else {
+            return
+        }
+        capacitorHandler.userContentController(userContentController, didReceive: message)
     }
 }
