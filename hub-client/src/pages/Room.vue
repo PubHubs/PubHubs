@@ -29,7 +29,7 @@
 					/>
 					<Icon
 						v-if="notPrivateRoom()"
-						:type="rooms.currentRoom.isSecuredRoom() ? 'shield' : rooms.currentRoom.isForumRoom() ? 'chat-circle-text' : 'chats-circle'"
+						:type="rooms.currentRoom.isSecuredRoom() ? 'shield' : rooms.currentRoom.isForumRoom() ? 'chats' : 'chats-circle'"
 					/>
 					<div
 						v-context-menu="
@@ -92,7 +92,7 @@
 							<!-- Members -->
 							<GlobalBarButton
 								v-if="hasRoomMembers"
-								type="users"
+								type="user-list"
 								:selected="sidebar.activeTab.value === SidebarTab.Members"
 								:aria-label="t('others.room_members')"
 								:title="t('others.room_members')"
@@ -108,6 +108,16 @@
 							:aria-label="t('rooms.thread')"
 							:title="t('rooms.thread')"
 							@click="sidebar.toggleTab(SidebarTab.Thread)"
+						/>
+
+						<!-- Edit room (stewards and admins of public and secured rooms) -->
+						<GlobalBarButton
+							v-if="canEditRoom"
+							type="pencil-simple"
+							:selected="sidebar.activeTab.value === SidebarTab.EditRoom"
+							:aria-label="t('admin.edit_room')"
+							:title="t('admin.edit_room')"
+							@click="sidebar.toggleTab(SidebarTab.EditRoom)"
 						/>
 					</RoomHeaderButtons>
 				</div>
@@ -135,9 +145,9 @@
 					/>
 				</div>
 
-				<!-- Room sidebar (hidden on forum feed, shown on post view) -->
+				<!-- Room sidebar (hidden on forum feed unless editing the room, shown on post view) -->
 				<RoomSidebar
-					v-if="!room?.isForumRoom() || props.topicId"
+					v-if="!room?.isForumRoom() || props.topicId || sidebar.activeTab.value === SidebarTab.EditRoom"
 					:active-tab="sidebar.activeTab.value"
 					:is-mobile="sidebar.isMobile.value ?? false"
 				>
@@ -159,6 +169,10 @@
 						v-if="sidebar.activeTab.value === SidebarTab.Search && room"
 						:room="room"
 						@scroll-to-event-id="onScrollToEventId"
+					/>
+					<RoomEditPanel
+						v-if="sidebar.activeTab.value === SidebarTab.EditRoom && canEditRoom"
+						:room-id="props.id"
 					/>
 				</RoomSidebar>
 			</div>
@@ -202,6 +216,7 @@
 	import AdminContactRoomHeader from '@hub-client/components/rooms/AdminContactRoomHeader.vue';
 	import GroupRoomHeader from '@hub-client/components/rooms/GroupRoomHeader.vue';
 	import PrivateRoomHeader from '@hub-client/components/rooms/PrivateRoomHeader.vue';
+	import RoomEditPanel from '@hub-client/components/rooms/RoomEditPanel.vue';
 	import RoomHeaderButtons from '@hub-client/components/rooms/RoomHeaderButtons.vue';
 	import RoomLibrary from '@hub-client/components/rooms/RoomLibrary.vue';
 	import RoomMemberList from '@hub-client/components/rooms/RoomMemberList.vue';
@@ -219,6 +234,7 @@
 	// Composables
 	import { useContextMenu } from '@hub-client/composables/contextMenu.composable';
 	import { useModerationBase } from '@hub-client/composables/moderation/base.composable';
+	import { useRoles } from '@hub-client/composables/roles.composable';
 	import { useClipboard } from '@hub-client/composables/useClipboard';
 	import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 
@@ -228,6 +244,7 @@
 
 	// Models
 	import { QueryParameterKey } from '@hub-client/models/constants';
+	import { UserRole } from '@hub-client/models/users/TUser';
 
 	import { useConnection } from '@hub-client/stores/connection';
 	import { DialogYes, useDialog } from '@hub-client/stores/dialog';
@@ -258,6 +275,7 @@
 	const { openMenu } = useContextMenu();
 	const sidebar = useSidebar();
 	const settings = useSettings();
+	const roles = useRoles();
 	const isMobile = computed(() => settings.isMobileState);
 
 	const pubhubs = usePubhubsStore();
@@ -285,6 +303,9 @@
 		if (!room.value || !user.userId) return undefined;
 		return room.value.getLastVisibleEventId() || room.value.getEventReadUpTo(user.userId) || undefined;
 	});
+
+	// Same rule the router applies to the editroom route, limited to rooms that have room details to edit
+	const canEditRoom = computed(() => !!room.value && notPrivateRoom() && roles.userHasAccessForRoles([UserRole.Steward, UserRole.Admin], props.id));
 
 	// Check if there are room members to show
 	const hasRoomMembers = computed(() => {

@@ -26,9 +26,11 @@ function useModerationKick() {
 		kickDialog.visible = true;
 	};
 
+	// Returns the removal, so a caller can wait for it while the dialog closes right away
 	const onKickDialogSubmit = (reason: string) => {
-		removeMember(kickDialog.roomId, kickDialog.memberId, reason);
+		const removal = removeMember(kickDialog.roomId, kickDialog.memberId, reason);
 		kickDialog.visible = false;
+		return removal;
 	};
 
 	return {

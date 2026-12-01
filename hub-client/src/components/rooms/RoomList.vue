@@ -242,7 +242,7 @@
 
 	const menuIcon = (room: RoomListRoom): string => {
 		if (isSecuredRoom(room)) return 'shield';
-		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && room.roomType === RoomType.PH_FORUM_ROOM) return 'chat-circle-text';
+		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && room.roomType === RoomType.PH_FORUM_ROOM) return 'chats';
 		return 'chats-circle';
 	};
 </script>

@@ -2,6 +2,8 @@ import { type MatrixEvent } from 'matrix-js-sdk';
 import { type Ref, computed, reactive, unref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useProfileFields } from '@hub-client/composables/profile-fields.composable';
+
 import { createLogger } from '@hub-client/logic/logging/Logger';
 
 import { type TExpertProfileContent, type TExpertVerificationMessageContent, type TExpertVerificationType } from '@hub-client/models/events/TExpertEvent';
@@ -11,9 +13,6 @@ import { useDialog } from '@hub-client/stores/dialog';
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { type Room, useRooms } from '@hub-client/stores/rooms';
 import { useUser } from '@hub-client/stores/user';
-
-// Account data event type for expert profile
-const EXPERT_PROFILE_EVENT_TYPE = 'pubhubs.expert_profile';
 
 // Types
 
@@ -40,6 +39,7 @@ function useExpertVerification(room?: Ref<Room | undefined> | Room) {
 	const userStore = useUser();
 	const roomStore = useRooms();
 	const dialogStore = useDialog();
+	const profileFields = useProfileFields();
 
 	const { t } = useI18n();
 
@@ -106,28 +106,16 @@ function useExpertVerification(room?: Ref<Room | undefined> | Room) {
 		return currentRoom.getVerifications(eventId);
 	};
 
-	// Expert profile account data functions
-
 	/**
-	 * Get expert profile from account data for the current user.
+	 * Get the current user's expert profile.
 	 */
 	const getMyExpertProfile = async (): Promise<TExpertProfileContent | undefined> => {
-		try {
-			const event = pubhubsStore.client.getAccountData(EXPERT_PROFILE_EVENT_TYPE);
-			if (!event) return undefined;
-			return event.getContent() as TExpertProfileContent | undefined;
-		} catch {
-			// Account data not set yet
-			return undefined;
-		}
+		const userId = userStore.user?.userId;
+		if (!userId) return undefined;
+		return profileFields.getExpertProfile(userId);
 	};
 
-	/**
-	 * Set expert profile in account data for the current user.
-	 */
-	const setMyExpertProfile = async (profile: TExpertProfileContent): Promise<void> => {
-		await pubhubsStore.client.setAccountData(EXPERT_PROFILE_EVENT_TYPE, profile);
-	};
+	const setMyExpertProfile = (profile: TExpertProfileContent): Promise<void> => profileFields.setMyExpertProfile(profile);
 
 	/**
 	 * Check if the current user has verified a specific message.

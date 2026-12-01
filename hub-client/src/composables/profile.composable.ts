@@ -4,18 +4,22 @@ import { useI18n } from 'vue-i18n';
 
 // Composables
 import { avatarUpload } from '@hub-client/composables/fileUpload';
+import { USER_DESCRIPTION_MAX_LENGTH, useProfileFields } from '@hub-client/composables/profile-fields.composable';
 import { useFormState } from '@hub-client/composables/useFormState';
 
 // Logic
 import { BlobManager } from '@hub-client/logic/core/blobManager';
+import { createLogger } from '@hub-client/logic/logging/Logger';
 
 // Stores
 import { useDialog } from '@hub-client/stores/dialog';
 import { useSettings } from '@hub-client/stores/settings';
 import { useUser } from '@hub-client/stores/user';
 
+const logger = createLogger('profile');
+
 /**
- * The current user's profile form: display name and avatar, saved together on submit.
+ * The current user's profile form: display name, description and avatar, saved together on submit.
  */
 export function useProfile() {
 	const { t } = useI18n();
@@ -23,6 +27,7 @@ export function useProfile() {
 	const settings = useSettings();
 	const dialog = useDialog();
 	const formState = useFormState();
+	const profileFields = useProfileFields();
 
 	const fileInfo = ref<File>();
 	const avatarChanged = ref(false);
@@ -42,9 +47,11 @@ export function useProfile() {
 	});
 
 	setDisplayNameData(user.userDisplayName(user.userId ?? '') ?? '');
+	setUserDescriptionData('');
 
-	onMounted(() => {
+	onMounted(async () => {
 		formState.data.displayName.value = user.userDisplayName(user.userId ?? '') ?? '';
+		await loadUserDescription();
 	});
 
 	onBeforeUnmount(() => {
@@ -58,6 +65,13 @@ export function useProfile() {
 		},
 	);
 
+	watch(
+		() => formState.data.userDescription.value,
+		(newValue) => {
+			formState.updateData('userDescription', newValue);
+		},
+	);
+
 	async function submit() {
 		if (formState.dataIsChanged('displayName')) {
 			const newDisplayName = formState.data.displayName.value as string;
@@ -66,6 +80,20 @@ export function useProfile() {
 			formState.setMessage(t('settings.displayname_changed', [newDisplayName]));
 			// Resets the baseline, so the button disables again until the next change
 			setDisplayNameData(newDisplayName);
+		}
+		if (formState.dataIsChanged('userDescription')) {
+			const userDescription = (formState.data.userDescription.value as string).trim();
+			if (!formState.isValidated()) return;
+			try {
+				await profileFields.setMyUserDescription(userDescription);
+			} catch (error) {
+				logger.error('Failed to save user description:', error);
+				dialog.confirm(t('settings.user_description_save_failed'));
+				return;
+			}
+			formState.setMessage(t('settings.user_description_changed'));
+			// Resets the baseline, so the button disables again until the next change
+			setUserDescriptionData(userDescription);
 		}
 		if (fileInfo.value) {
 			await uploadAvatar();
@@ -90,6 +118,36 @@ export function useProfile() {
 				},
 			},
 		});
+	}
+
+	function setUserDescriptionData(userDescription: string) {
+		formState.setData({
+			userDescription: {
+				value: userDescription,
+				validation: {
+					max_length: USER_DESCRIPTION_MAX_LENGTH,
+					allow_empty_text: true,
+					allow_empty_number: true,
+					allow_empty_object: true,
+				},
+			},
+		});
+	}
+
+	/**
+	 * The description lives on the server, not in the user store, so it arrives after the form is already shown.
+	 */
+	async function loadUserDescription() {
+		if (!user.userId) return;
+		try {
+			const description = (await profileFields.getUserDescription(user.userId)) ?? '';
+			// Typing that started before the answer came back wins over the stored value.
+			if (formState.dataIsChanged('userDescription')) return;
+			setUserDescriptionData(description);
+		} catch (error) {
+			// The field stays empty; saving still works and overwrites whatever is stored.
+			logger.warn('Failed to load user description:', error);
+		}
 	}
 
 	/**

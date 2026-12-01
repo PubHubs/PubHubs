@@ -1,6 +1,7 @@
 // Packages
-import { Direction, EventType, Filter, type IRoomEvent } from 'matrix-js-sdk';
+import { Direction, EventType, Filter } from 'matrix-js-sdk';
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 // Composables
 import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
@@ -8,9 +9,10 @@ import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 
 // Logic
 import { APIService } from '@hub-client/logic/core/apiService';
-import { PubHubsMgType } from '@hub-client/logic/core/events';
+import { router } from '@hub-client/logic/core/router';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { type PowerLevelsContent, findPowerLevelsContent, powerLevelOf, stateEventPowerLevel } from '@hub-client/logic/utils/powerLevelUtils';
+import { RoleInvitationStatus, type TRoleInvitation, parseRoleInvitations, redactRoleInvitation } from '@hub-client/logic/utils/roleInvitationUtils';
 
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
@@ -23,23 +25,6 @@ import { useRooms } from '@hub-client/stores/rooms';
 import { useUser } from '@hub-client/stores/user';
 
 // Types
-enum RoleInvitationStatus {
-	Disclosed = 'disclosed',
-	Pending = 'pending',
-}
-
-type TRoleInvitation = {
-	userId: string;
-	displayName: string;
-	status: RoleInvitationStatus.Disclosed | RoleInvitationStatus.Pending;
-	attributes: Array<{ id: string; rawvalue: string }> | null;
-	roomId: string;
-	disclosureRoomId: string;
-	disclosedEventId?: string;
-	requestEventId: string;
-	purpose: DisclosurePurpose;
-};
-
 // Whether the current user may change the selected role, checked against the server since a hub admin is often not in the room
 type RoleAccess = 'checking' | 'allowed' | 'join-required' | 'power-required';
 
@@ -76,6 +61,7 @@ function useManageRoles() {
 	const roomStore = useRooms();
 	const pubhubsStore = usePubhubsStore();
 	const sidebar = useSidebar();
+	const route = useRoute();
 	const { powerLevelUsers } = usePowerLevels();
 	const logger = createLogger('manage-roles');
 
@@ -204,46 +190,12 @@ function useManageRoles() {
 					paginationTokens.value.set(dmRoom.roomId, null);
 				}
 
-				// Sort events by timestamp (newest first)
-				const sortedEvents = [...events.chunk].sort((a, b) => (b.origin_server_ts ?? 0) - (a.origin_server_ts ?? 0));
-
-				// Find all disclosure request events and group by target room
-				const requestsByRoom = new Map<string, IRoomEvent>();
-				for (const event of sortedEvents) {
-					if (event.content.msgtype !== PubHubsMgType.AskDisclosureMessage) continue;
-					const targetRoomId = event.content.ask_disclosure_message?.replyToRoomId;
-					// Only include requests for public rooms, keep the latest (first found due to sort)
-					if (targetRoomId && publicRoomIds.has(targetRoomId) && !requestsByRoom.has(targetRoomId)) {
-						requestsByRoom.set(targetRoomId, event);
-					}
-				}
-
-				// Build invitation entries from the requests
-				const requests: TRoleInvitation[] = [];
-				for (const [targetRoomId, latestRequest] of requestsByRoom) {
-					const userId = latestRequest.content.ask_disclosure_message.userId;
-					const purpose = latestRequest.content.ask_disclosure_message.purpose ?? DisclosurePurpose.Steward;
-					const userDisclosedMessage = sortedEvents.find(
-						(e: IRoomEvent) => e.content.msgtype === PubHubsMgType.DisclosedMessage && e.sender === userId,
-					);
-					const attributes =
-						userDisclosedMessage?.content.signed_message.disclosed
-							.flat()
-							.map((a: { id: string; rawvalue: string }) => ({ id: a.id, rawvalue: a.rawvalue })) ?? null;
-
-					requests.push({
-						userId,
-						displayName: userStore.userDisplayName(userId) ?? userId,
-						status: userDisclosedMessage ? RoleInvitationStatus.Disclosed : RoleInvitationStatus.Pending,
-						attributes,
-						roomId: targetRoomId,
-						disclosureRoomId: dmRoom.roomId,
-						disclosedEventId: userDisclosedMessage?.event_id,
-						requestEventId: latestRequest.event_id,
-						purpose,
-					});
-				}
-				return requests;
+				return parseRoleInvitations(
+					events.chunk,
+					dmRoom.roomId,
+					(roomId) => publicRoomIds.has(roomId),
+					(userId) => userStore.userDisplayName(userId) ?? userId,
+				);
 			} catch (error) {
 				logger.error(`Failed to fetch messages from DM room ${dmRoom.roomId}:`, error);
 				return [];
@@ -389,22 +341,24 @@ function useManageRoles() {
 		selectedRoleId.value = undefined;
 	};
 
+	/**
+	 * Selects the role a link points at (e.g. from a member profile): the user's role in the given room, or else any role
+	 * of theirs, since a member opened from one room may only hold a role elsewhere.
+	 */
+	const selectRoleFromQuery = () => {
+		const { userId, roomId } = route.query;
+		if (typeof userId !== 'string') return;
+		if (isLoading.value) return;
+		const userEntries = roleEntries.value.filter((entry) => entry.userId === userId);
+		const target = userEntries.find((entry) => entry.roomId === roomId) ?? userEntries[0];
+		if (target) selectRole(target);
+		router.replace({ query: {} });
+	};
+
 	const removeRoleInvite = async (roleInvite: TRoleInvitation): Promise<void> => {
 		roleInvitations.value = roleInvitations.value.filter((u) => u.userId !== roleInvite.userId || u.roomId !== roleInvite.roomId);
 
-		try {
-			await pubhubsStore.client.redactEvent(roleInvite.disclosureRoomId, roleInvite.requestEventId);
-		} catch (error) {
-			logger.error('Failed to redact disclosure request event:', error);
-		}
-
-		if (roleInvite.disclosedEventId) {
-			try {
-				await pubhubsStore.client.redactEvent(roleInvite.disclosureRoomId, roleInvite.disclosedEventId);
-			} catch (error) {
-				logger.error('Failed to redact disclosed event:', error);
-			}
-		}
+		await redactRoleInvitation(pubhubsStore.client, roleInvite);
 	};
 
 	/**
@@ -562,6 +516,9 @@ function useManageRoles() {
 			}
 		},
 	);
+
+	// Also on finishing a load, since a link opened while loading has to wait for its role
+	watch([() => route.query.userId, isLoading], selectRoleFromQuery);
 
 	// Lifecycle
 	onMounted(() => {

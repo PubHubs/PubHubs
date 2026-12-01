@@ -136,11 +136,12 @@
 				</div>
 			</div>
 		</ValidateField>
+		<!-- Same layer as the context menu: a field inside a sidebar (z-200) or a dialog in it must still show its options on top -->
 		<Teleport to="body">
 			<div
 				v-show="open && filteredOptions.length > 0"
 				ref="panel"
-				class="fixed z-50 flex flex-col pb-300"
+				class="fixed z-9999 flex flex-col pb-300"
 				:style="panelStyle"
 			>
 				<div

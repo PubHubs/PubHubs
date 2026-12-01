@@ -72,6 +72,20 @@
 					{{ $t('settings.displayname') }}
 				</TextField>
 
+				<!-- User description -->
+				<TextArea
+					v-model="formState.data.userDescription.value as string"
+					auto-grow
+					data-testid="change-user-description"
+					name="userDescription"
+					:placeholder="$t('settings.user_description_placeholder')"
+					:rows="3"
+					show-length
+					:validation="{ maxLength: USER_DESCRIPTION_MAX_LENGTH }"
+				>
+					{{ $t('settings.user_description') }}
+				</TextArea>
+
 				<!-- User id -->
 				<div class="flex flex-col gap-100">
 					<Label>{{ $t('settings.userId') }}</Label>
@@ -126,11 +140,13 @@
 	import IconButton from '@hub-client/components/elements/IconButton.vue';
 	import TruncatedText from '@hub-client/components/elements/TruncatedText.vue';
 	import Label from '@hub-client/components/forms/elements/Label.vue';
+	import TextArea from '@hub-client/components/forms/elements/TextArea.vue';
 	import TextField from '@hub-client/components/forms/elements/TextField.vue';
 	import Avatar from '@hub-client/components/ui/Avatar.vue';
 	import HeaderFooter from '@hub-client/components/ui/HeaderFooter.vue';
 
 	// Composables
+	import { USER_DESCRIPTION_MAX_LENGTH } from '@hub-client/composables/profile-fields.composable';
 	import { useProfile } from '@hub-client/composables/profile.composable';
 
 	// Stores

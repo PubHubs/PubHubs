@@ -85,12 +85,6 @@
 				icon="chat-circle"
 				@click="user.goToUserRoom(userId)"
 			/>
-			<FloatingActionButton
-				v-if="canSendDisclosure && userId !== currentUserId"
-				:label="t('admin.ask_disclosure_title')"
-				icon="lock-open"
-				@click="emit('disclose')"
-			/>
 		</div>
 	</div>
 </template>
@@ -150,10 +144,7 @@
 		computed(() => props.isAdmin),
 	);
 
-	const { userPowerLevel, userIsHubStewardOrHigher } = useRoles();
-
-	// Stewards and admins can send disclosure requests
-	const canSendDisclosure = computed(() => props.isAdmin || userIsHubStewardOrHigher());
+	const { userPowerLevel } = useRoles();
 
 	function canManage(roomId: string) {
 		return userPowerLevel(roomId) >= UserPowerLevel.Steward;
@@ -163,7 +154,7 @@
 	function roomIcon(roomId: string) {
 		if (rooms.roomIsSecure(roomId)) return 'shield';
 		const entry = rooms.roomList.find((room) => room.roomId === roomId);
-		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && entry?.roomType === RoomType.PH_FORUM_ROOM) return 'chat-circle-text';
+		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && entry?.roomType === RoomType.PH_FORUM_ROOM) return 'chats';
 		return 'chats-circle';
 	}
 

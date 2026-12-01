@@ -5,7 +5,13 @@
 		<div class="flex flex-1 flex-col gap-400 overflow-y-auto p-200">
 			<!-- User info -->
 			<div class="flex flex-col gap-200">
-				<div class="flex items-center gap-200">
+				<!-- Leads back to the user's management, where their other rooms and roles are -->
+				<button
+					class="hover:bg-surface-elevated rounded-base outline-accent-blue-interactive flex cursor-pointer items-center gap-200 p-100 text-left focus-visible:outline-3"
+					:title="t('admin.user_details')"
+					type="button"
+					@click="router.push({ name: 'manage-users', query: { userId: role.userId } })"
+				>
 					<Avatar
 						:avatar-url="userStore.userAvatar(role.userId)"
 						:user-id="role.userId"
@@ -15,7 +21,7 @@
 						<p class="truncate text-lg font-semibold">{{ role.displayName }}</p>
 						<p class="text-on-surface-dim truncate text-sm italic">{{ role.userId }}</p>
 					</div>
-				</div>
+				</button>
 			</div>
 
 			<!-- Room info -->
@@ -23,7 +29,21 @@
 				:label="t('roles.room')"
 				:collapsible="false"
 			>
-				<p>{{ role.roomName }}</p>
+				<RoomLink
+					v-if="canManageRoom"
+					:room-id="role.roomId"
+					:name="role.roomName"
+				/>
+				<div
+					v-else
+					class="flex w-full items-center gap-100 rounded-md p-100"
+				>
+					<Icon
+						:type="roomIcon"
+						size="sm"
+					/>
+					<span class="truncate text-sm">{{ role.roomName }}</span>
+				</div>
 			</CollapsibleHeader>
 
 			<!-- Type -->
@@ -180,15 +200,27 @@
 
 	// Components
 	import Button from '@hub-client/components/elements/Button.vue';
+	import Icon from '@hub-client/components/elements/Icon.vue';
 	import Avatar from '@hub-client/components/ui/Avatar.vue';
 	import CollapsibleHeader from '@hub-client/components/ui/CollapsibleHeader.vue';
+	import RoomLink from '@hub-client/components/ui/RoomLink.vue';
 	import SidebarHeader from '@hub-client/components/ui/SidebarHeader.vue';
 
 	// Composables
 	import { type RoleAccess, type TRoleEntry } from '@hub-client/composables/manage-roles.composable';
 	import { useRoleDisplay } from '@hub-client/composables/roles-display.composable';
+	import { useRoles } from '@hub-client/composables/roles.composable';
+
+	// Logic
+	import { router } from '@hub-client/logic/core/router';
+
+	// Models
+	import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
+	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
 	// Stores
+	import { useRooms } from '@hub-client/stores/rooms';
+	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
 
 	// Props
@@ -214,12 +246,24 @@
 
 	const { t } = useI18n();
 	const userStore = useUser();
+	const rooms = useRooms();
+	const settings = useSettings();
 	const { getTypeLabel, getTypeClasses, getStatusLabel, getStatusClasses } = useRoleDisplay();
+	const { userPowerLevel } = useRoles();
 
 	const typeLabel = computed(() => getTypeLabel(props.role.type));
 	const typeClasses = computed(() => getTypeClasses(props.role.type));
 	const statusLabel = computed(() => getStatusLabel(props.role.status));
 	const statusClasses = computed(() => getStatusClasses(props.role.status));
+	// As in ManageUserSidebar: only rooms the user moderates lead to room management
+	const canManageRoom = computed(() => userPowerLevel(props.role.roomId) >= UserPowerLevel.Steward);
+	// Same icon logic as RoomLink, for a room rendered without a link
+	const roomIcon = computed(() => {
+		if (rooms.roomIsSecure(props.role.roomId)) return 'shield';
+		const entry = rooms.roomList.find((room) => room.roomId === props.role.roomId);
+		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && entry?.roomType === RoomType.PH_FORUM_ROOM) return 'chats';
+		return 'chats-circle';
+	});
 	// Rejecting an invitation only touches the DM, so it needs no rights in the room
 	const hasPowerLevelAction = computed(
 		() => (props.role.type.includes('invitation') && props.role.status === 'disclosed') || props.role.type.startsWith('active-'),

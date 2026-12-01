@@ -192,13 +192,8 @@
 	import SidebarHeader from '@hub-client/components/ui/SidebarHeader.vue';
 
 	// Composables
-	import { useModerationBase } from '@hub-client/composables/moderation/base.composable';
 	import { useExpertVerification } from '@hub-client/composables/moderation/expert-verification.composable';
-	import { useModerationKick } from '@hub-client/composables/moderation/kick.composable';
-	import { useModerationRedCard } from '@hub-client/composables/moderation/red-card.composable';
-	import { useModerationTimeout } from '@hub-client/composables/moderation/timeout.composable';
-	import { useModerationWhisper } from '@hub-client/composables/moderation/whisper.composable';
-	import { useModerationYellowCard } from '@hub-client/composables/moderation/yellow-card.composable';
+	import { useMemberModeration } from '@hub-client/composables/moderation/member-moderation.composable';
 	import { useRoles } from '@hub-client/composables/roles.composable';
 	import { useDirectMessage } from '@hub-client/composables/useDirectMessage';
 	import { useSidebar } from '@hub-client/composables/useSidebar';
@@ -209,7 +204,6 @@
 	import { UserAction, UserPowerLevel } from '@hub-client/models/users/TUser';
 
 	// Store
-	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps({
@@ -224,14 +218,14 @@
 	});
 	const { t } = useI18n();
 	const user = useUser();
-	const settings = useSettings();
 	const dm = useDirectMessage();
 	const roles = useRoles();
 	const sidebar = useSidebar();
 
 	const DIVIDER: MenuItem = { divider: true, label: '' };
 
-	const base = useModerationBase();
+	const moderation = useMemberModeration(computed(() => props.room));
+	const { base, canWhisper, whisperItem, revokeRedCardItem, moderationItems } = moderation;
 	const { stewards, nonPowerMemberIds, contactSteward, allMembers, getCurrentRoom } = base;
 	const isCurrentUserSteward = computed(() => stewards.value.some((s) => s.userId === user.user?.userId));
 
@@ -245,19 +239,30 @@
 			return powerLevel >= UserPowerLevel.Expert && powerLevel < UserPowerLevel.Steward;
 		});
 	});
-	const { activeYellowCards, yellowCardDialog, openYellowCardDialog, onYellowCardDialogSubmit, revokeYellowCard, isUserWarned } =
-		useModerationYellowCard(base);
-	const { redCardMembers, revokedRedCardMembers, redCardDialog, openRedCardDialog, onRedCardDialogSubmit, isUserBanned, revokeRedCard } =
-		useModerationRedCard(base);
-	const { kickDialog, openKickDialog, onKickDialogSubmit } = useModerationKick();
-	const { timeoutDialog, activeTimeouts, isUserTimedOut, canTimeoutUser, refreshTimeoutStatus, revokeTimeout, openTimeoutDialog, onTimeoutDialogSubmit } =
-		useModerationTimeout(base);
-	const { canWhisperFromContextMenu, startWhisperToMember } = useModerationWhisper();
+	// The selected member is still shown as long as they appear in any member category.
+	// Banned (red card) and timed-out members stay listed, so only a kick or a voluntary
+	// leave drops them out; in that case fall back to the list instead of showing stale data.
+	const selectedMemberStillPresent = computed(() => {
+		const id = selectedMemberId.value;
+		if (!id) return true;
+		return (
+			stewards.value.some((s) => s.userId === id) ||
+			expertIds.value.some((expertId) => expertId === id) ||
+			nonPowerMemberIds.value.includes(id) ||
+			activeYellowCards.value.some((m) => m.userId === id) ||
+			redCardMembers.value.some((m) => m.userId === id) ||
+			revokedRedCardMembers.value.some((m) => m.userId === id) ||
+			activeTimeouts.value.some((m) => m.userId === id)
+		);
+	});
+	const { activeYellowCards, yellowCardDialog, onYellowCardDialogSubmit, isUserWarned } = moderation.yellowCard;
+	const { redCardMembers, revokedRedCardMembers, redCardDialog, onRedCardDialogSubmit, isUserBanned } = moderation.redCard;
+	const { kickDialog, onKickDialogSubmit } = moderation.kick;
+	const { timeoutDialog, activeTimeouts, isUserTimedOut, refreshTimeoutStatus, onTimeoutDialogSubmit } = moderation.timeout;
 	const { expertProfileDialog, isCurrentUserExpert, openExpertProfileDialog, closeExpertProfileDialog, onExpertProfileDialogSubmit } =
 		useExpertVerification();
 
 	const numberOfSanctionedMembers = computed(() => redCardMembers.value.length + revokedRedCardMembers.value.length);
-	const canWhisper = computed(() => canWhisperFromContextMenu.value && settings.isFeatureEnabled(FeatureFlag.whisper));
 	const isSelectedUserWarned = computed(() => (selectedMemberId.value ? isUserWarned(selectedMemberId.value) : false));
 	const isSelectedUserBanned = computed(() => (selectedMemberId.value ? isUserBanned(selectedMemberId.value) : false));
 	const selectedUserFormattedTimeout = computed(() =>
@@ -269,14 +274,8 @@
 	const selectedMemberId = sidebar.selectedMemberId;
 	const canOpenProfile = computed(() => !props.room.isDirectMessageRoom());
 
-	// Build the same actions the context menu offers, picking the builder that matches the member's state.
-	const selectedMemberActions = computed<MenuItem[]>(() => {
-		const id = selectedMemberId.value;
-		if (!id) return [];
-		if (redCardMembers.value.some((m) => m.userId === id)) return getRedCardUserDetails(id);
-		if (stewards.value.some((s) => s.userId === id) || expertIds.value.some((expertId) => expertId === id)) return getStewardMenuItems(id);
-		return getMemberUserDetailsMenuItems(id);
-	});
+	// The member's state in the room decides which moderation actions apply.
+	const selectedMemberActions = computed<MenuItem[]>(() => (selectedMemberId.value ? getMemberUserDetailsMenuItems(selectedMemberId.value) : []));
 
 	// Refs
 	const now = ref(Date.now());
@@ -356,65 +355,6 @@
 		onClick: () => startDM(memberId),
 	});
 
-	const whisperItem = (memberId: string): MenuItem => ({
-		label: t('menu.whisper'),
-		icon: 'whisper',
-		onClick: () => startWhisperToMember(memberId),
-		variant: ContextVariant.steward,
-	});
-
-	const timeOutItem = (memberId: string): MenuItem => ({
-		label: capitalize(t('moderation.issue_timeout')),
-		icon: 'clock',
-		onClick: () => openTimeoutDialog(props.room.roomId, memberId),
-		variant: ContextVariant.steward,
-		title: capitalize(t('moderation.issue_timeout_info', { name: user.userDisplayName(memberId) ?? memberId })),
-	});
-
-	const revokeTimeoutItem = (memberId: string): MenuItem => ({
-		label: capitalize(t('moderation.revoke_timeout')),
-		icon: 'clock-counter-clockwise',
-		onClick: () => revokeTimeout(props.room.roomId, memberId),
-		variant: ContextVariant.steward,
-	});
-
-	const revokeRedCardItem = (memberId: string): MenuItem => ({
-		label: capitalize(t('moderation.revoke_red_card')),
-		icon: 'arrows-counter-clockwise',
-		onClick: () => revokeRedCard(props.room.roomId, memberId),
-		variant: ContextVariant.steward,
-	});
-
-	const yellowCardItem = (memberId: string): MenuItem => ({
-		label: capitalize(t('moderation.issue_yellow_card')),
-		icon: 'exclamation-mark',
-		onClick: () => openYellowCardDialog(props.room.roomId, memberId),
-		variant: ContextVariant.yellow,
-		title: capitalize(t('moderation.issue_yellow_card_info')),
-	});
-
-	const redCardItem = (memberId: string): MenuItem => ({
-		label: capitalize(t('moderation.issue_red_card')),
-		icon: 'exclamation-mark',
-		onClick: () => openRedCardDialog(props.room.roomId, memberId),
-		variant: ContextVariant.delicate,
-		title: capitalize(t('moderation.issue_red_card_info')),
-	});
-
-	const revokeYellowCardItem = (memberId: string) => ({
-		label: capitalize(t('moderation.revoke_yellow_card')),
-		icon: 'arrows-counter-clockwise',
-		onClick: () => revokeYellowCard(props.room.roomId, memberId),
-		variant: ContextVariant.steward,
-	});
-
-	const kickItem = (memberId: string) => ({
-		label: capitalize(t('moderation.remove_from_room')),
-		icon: 'boot',
-		onClick: () => openKickDialog(props.room.roomId, memberId),
-		variant: ContextVariant.steward,
-	});
-
 	const getSelfExpertMenuItems = (): MenuItem[] => [
 		{
 			label: capitalize(t('expert.edit_profile')),
@@ -441,40 +381,14 @@
 	/** Default row menu, shared by  experts and plain members. */
 	const getMemberMenuItems = (memberId: string): MenuItem[] => buildMemberMenu(memberId, when(canWhisper.value, whisperItem(memberId)));
 
-	const getStewardMenuItems = (memberId: string): MenuItem[] =>
-		buildMemberMenu(memberId, when(canWhisper.value, whisperItem(memberId)), [directMessageItem(memberId)]);
-
 	const getRevokedRedCardMenuItems = (memberId: string): MenuItem[] => buildMemberMenu(memberId);
 
 	const getRedCardMenuItems = (memberId: string): MenuItem[] =>
 		buildMemberMenu(memberId, when(roles.userHasPermissionForAction(UserAction.Ban, props.room.roomId), revokeRedCardItem(memberId)));
 
-	const getRedCardUserDetails = (memberId: string): MenuItem[] =>
-		buildMemberMenu(memberId, when(roles.userHasPermissionForAction(UserAction.Ban, props.room.roomId), revokeRedCardItem(memberId)), [
-			directMessageItem(memberId),
-		]);
-
 	/** Full moderation set, offered from the member profile panel. */
-	const getMemberUserDetailsMenuItems = (memberId: string): MenuItem[] => {
-		const canKick = roles.userHasPermissionForAction(UserAction.Kick, props.room.roomId);
-		const canBan = roles.userHasPermissionForAction(UserAction.Ban, props.room.roomId);
-		// Moderation only applies to plain members, never to stewards or experts.
-		const isPlainMember = nonPowerMemberIds.value.includes(memberId);
+	const getMemberUserDetailsMenuItems = (memberId: string): MenuItem[] => buildMemberMenu(memberId, moderationItems(memberId), [directMessageItem(memberId)]);
 
-		const moderation: MenuItem[] = [
-			...when(canWhisper.value && isPlainMember, whisperItem(memberId)),
-			...when(canKick && isPlainMember, kickItem(memberId)),
-			...when(
-				roles.userHasPermissionForAction(UserAction.Timeout, props.room.roomId) && canTimeoutUser(memberId) && isPlainMember,
-				isUserTimedOut(memberId) ? revokeTimeoutItem(memberId) : timeOutItem(memberId),
-			),
-			...when(canKick && isPlainMember, yellowCardItem(memberId)),
-			...when(canBan && isPlainMember, redCardItem(memberId)),
-			...when(canKick && isPlainMember && isUserWarned(memberId), revokeYellowCardItem(memberId)),
-		];
-
-		return buildMemberMenu(memberId, moderation, [directMessageItem(memberId)]);
-	};
 	// Reset the panel when navigating to a different room (component persists across room changes).
 	watch(
 		() => props.room.roomId,
@@ -483,22 +397,6 @@
 		},
 	);
 
-	// The selected member is still shown as long as they appear in any member category.
-	// Banned (red card) and timed-out members stay listed, so only a kick or a voluntary
-	// leave drops them out; in that case fall back to the list instead of showing stale data.
-	const selectedMemberStillPresent = computed(() => {
-		const id = selectedMemberId.value;
-		if (!id) return true;
-		return (
-			stewards.value.some((s) => s.userId === id) ||
-			expertIds.value.some((expertId) => expertId === id) ||
-			nonPowerMemberIds.value.includes(id) ||
-			activeYellowCards.value.some((m) => m.userId === id) ||
-			redCardMembers.value.some((m) => m.userId === id) ||
-			revokedRedCardMembers.value.some((m) => m.userId === id) ||
-			activeTimeouts.value.some((m) => m.userId === id)
-		);
-	});
 	watch(selectedMemberStillPresent, (present) => {
 		if (!present) selectedMemberId.value = null;
 	});

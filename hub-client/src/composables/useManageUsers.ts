@@ -184,6 +184,17 @@ export function useManageUsers() {
 		}
 	}
 
+	/**
+	 * Every room in the edit form shows the same user's details for now, so a room only opens or closes the sidebar.
+	 */
+	function toggleUserSidebar() {
+		if (sidebar.activeTab.value === SidebarTab.ManageUser) {
+			sidebar.close();
+		} else {
+			sidebar.openTab(SidebarTab.ManageUser);
+		}
+	}
+
 	function closeUserInRoomForm() {
 		showUserInRoomForm.value = false;
 		if (sidebar.activeTab.value === SidebarTab.None) {
@@ -212,5 +223,6 @@ export function useManageUsers() {
 		selectUser,
 		openUserInRoomForm,
 		closeUserInRoomForm,
+		toggleUserSidebar,
 	};
 }

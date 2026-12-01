@@ -5,7 +5,7 @@
 			:class="isMobile ? 'pl-600' : 'pl-400'"
 		>
 			<div class="flex w-fit items-center gap-150 overflow-hidden">
-				<Icon type="user-circle-check" />
+				<Icon type="key" />
 				<H3 class="font-headings text-h3 text-on-surface font-semibold">
 					{{ t('menu.admin_tools_roles') }}
 				</H3>

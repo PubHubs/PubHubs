@@ -10,6 +10,7 @@ import { useSettings } from '@hub-client/stores/settings';
 
 export enum SidebarTab {
 	DirectMessage = 'dm',
+	EditRoom = 'edit-room',
 	Library = 'library',
 	ManageReport = 'manage-report',
 	ManageRoom = 'manage-room',

@@ -3,7 +3,7 @@ _Sort as in this example list
 
 - _[BREAKING] - If it is a breaking change that needs changes done on the deployment/installation/settings_
 - _[SECURITY] - Security patch_
-- _[HOTFIX] - If it is a small bug (typo or styling) that is done directly on stable_
+- _[HOTFIX] - If it is a bug that is done directly on stable_
 - _[BUG] - If the change is a bugfix (from own branch)_
 - _[NEW] - If it is a new feature_
 - _[IMPROVED] - Extends or improves an existing feature_
@@ -11,9 +11,18 @@ _Sort as in this example list
 - _[TYPO] - If a translation/typo in the UI has been changed or implemented_
 - _[INTERNAL] - Code changes not affecting functionality_
 
+## Not merged yet
+
+- [NEW] Added a room edit sidebar for stewards in a room.
+- [NEW] A user can add an about description that shows up in the user details sidebar.
+- [NEW] Expert information can now be viewed in the user details sidebar.
+- [NEW] Expert/Steward invitations can be sent and accepted from the userdetails sidebar.
+- [IMPROVED] Redesigned the edit user form on the manage users page.
+- [IMPROVED] It is now possible to navigate to a room or user from the manageroles page sidebar.
+
 ## 30 November 2026 - v3.6.1
 
-- [BUG] Fixed that the Yivi button in the Android app did nothing when Yivi wasn't installed; it now opens Yivi in the Play Store.
+- [HOTFIX] Fixed that the Yivi button in the Android app did nothing when Yivi wasn't installed; it now opens Yivi in the Play Store.
 
 ## 24 November 2026 - v3.6.0
 

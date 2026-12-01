@@ -1,14 +1,13 @@
 /**
- * Base type for Matrix account data content.
+ * Base type for JSON content stored in Matrix, such as a profile field.
  * Compatible with Matrix SDK's IContent interface.
  */
-type AccountDataContent = Record<string, unknown>;
+type JsonContent = Record<string, unknown>;
 
 /**
- * Expert profile content - stored in Matrix account data (global, user-controlled).
- * Event type: "pubhubs.expert_profile"
+ * Expert profile content - stored in the custom profile field "nl.pubhubs.expert_profile" (global, readable by other users).
  */
-type TExpertProfileContent = AccountDataContent & {
+type TExpertProfileContent = JsonContent & {
 	credentials: string; // e.g., "Licensed physician since 2010"
 	specializations?: string[]; // e.g., ["Internal Medicine", "Cardiology"]
 	institution?: string; // e.g., "Amsterdam UMC"
@@ -36,12 +35,5 @@ type TExpertVerificationMessageContent = {
 		event_id: string;
 	};
 };
-
-// Extend Matrix SDK's AccountDataEvents to include custom PubHubs event types
-declare module 'matrix-js-sdk' {
-	interface AccountDataEvents {
-		'pubhubs.expert_profile': TExpertProfileContent;
-	}
-}
 
 export { TExpertProfileContent, TExpertVerificationMessageContent, TExpertVerificationType };
