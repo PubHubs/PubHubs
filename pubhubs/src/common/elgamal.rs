@@ -195,13 +195,13 @@ pub mod rsk {
 /// If you're immediately encrypting this point, consider
 /// using [PublicKey::encrypt_random] instead.
 pub fn random_point() -> RistrettoPoint {
-    // NOTE: what `RistrettoPoint::random` does, but without needing a rand_core v0.6 RNG.
+    // NOTE: what `RistrettoPoint::random` does, without enabling dalek's `rand_core` feature.
     RistrettoPoint::from_uniform_bytes(&crate::misc::crypto::random_64_bytes())
 }
 
 /// Returns a random scalar, mainly for examples.
 pub fn random_scalar() -> Scalar {
-    // NOTE: what `Scalar::random` does, but without needing a rand_core v0.6 RNG.
+    // NOTE: what `Scalar::random` does, without enabling dalek's `rand_core` feature.
     Scalar::from_bytes_mod_order_wide(&crate::misc::crypto::random_64_bytes())
 }
 

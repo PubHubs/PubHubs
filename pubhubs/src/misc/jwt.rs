@@ -8,7 +8,7 @@ use std::borrow::{Borrow as _, Cow};
 use std::fmt;
 
 use base64ct::{Base64UrlUnpadded, Encoding as _};
-use hmac::Mac as _;
+use hmac::{KeyInit as _, Mac as _};
 use rsa::{
     pkcs8::{
         DecodePrivateKey as _, DecodePublicKey as _, EncodePrivateKey as _, EncodePublicKey as _,
@@ -858,10 +858,7 @@ pub struct HS256(#[serde(with = "serde_bytes")] pub Vec<u8>);
 ///     "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
 /// ```
 impl SigningKey for HS256 {
-    type Signature = sha2::digest::generic_array::GenericArray<
-        u8,
-        <sha2::Sha256 as sha2::digest::OutputSizeUser>::OutputSize,
-    >;
+    type Signature = sha2::digest::Output<sha2::Sha256>;
 
     fn sign(&self, s: &[u8]) -> anyhow::Result<Self::Signature> {
         let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(&self.0)?;
@@ -901,14 +898,14 @@ impl Key for HS256 {
 
 /// RS256 public key  
 ///
-/// **Note:** When a [`rsa::RsaPublicKey`] is used for signing under [`rsa::pkcs1v15`], a `prefix` is added
+/// **Note:** When a [`rsa::PublicKey`] is used for signing under [`rsa::pkcs1v15`], a `prefix` is added
 /// to identify the hash used.  This additional information is encapsulated
-/// in a [`rsa::pkcs1v15::VerifyingKey`], which is just a [`rsa::RsaPublicKey`] plus `prefix`.
+/// in a [`rsa::pkcs1v15::VerifyingKey`], which is just a [`rsa::PublicKey`] plus `prefix`.
 #[derive(Clone, Debug)]
 pub struct RS256Vk(rsa::pkcs1v15::VerifyingKey<sha2::Sha256>);
 
 impl RS256Vk {
-    pub fn new(pk: rsa::RsaPublicKey) -> Self {
+    pub fn new(pk: rsa::PublicKey) -> Self {
         // NOTE: `pk.into()` does not work here:  https://github.com/RustCrypto/RSA/issues/234
         Self(rsa::pkcs1v15::VerifyingKey::<sha2::Sha256>::new(pk))
     }
@@ -923,9 +920,9 @@ impl RS256Vk {
         Ok(self.0.to_public_key_pem(Default::default())?)
     }
 
-    /// Returns the underlying [`rsa::RsaPublicKey`], which completely determines this [`RS256Vk`].
-    pub fn as_rsa_pk(&self) -> &rsa::RsaPublicKey {
-        AsRef::<rsa::RsaPublicKey>::as_ref(&self.0)
+    /// Returns the underlying [`rsa::PublicKey`], which completely determines this [`RS256Vk`].
+    pub fn as_rsa_pk(&self) -> &rsa::PublicKey {
+        AsRef::<rsa::PublicKey>::as_ref(&self.0)
     }
 }
 
@@ -939,7 +936,7 @@ impl PartialEq for RS256Vk {
     }
 }
 
-/// [`rsa::RsaPublicKey`] implements [`Eq`].`
+/// [`rsa::PublicKey`] implements [`Eq`].
 impl Eq for RS256Vk {}
 
 impl Key for RS256Vk {
@@ -985,25 +982,25 @@ impl SigningKey for RS256Sk {
     }
 
     fn jwk(&self) -> serde_json::Value {
-        let rsa_pub: &rsa::RsaPublicKey = self.as_rsa_pub();
+        let rsa_pub: &rsa::PublicKey = self.as_rsa_pub();
 
         serde_json::json!({
             "kty": "RSA",
             "alg": Self::ALG,
-            "mod": Base64UrlUnpadded::encode_string(&rsa_pub.n().to_bytes_be()),
-            "exp": Base64UrlUnpadded::encode_string(&rsa_pub.e().to_bytes_be()),
+            "n": Base64UrlUnpadded::encode_string(&rsa_pub.n().to_be_bytes_trimmed_vartime()),
+            "e": Base64UrlUnpadded::encode_string(&rsa_pub.e().to_be_bytes_trimmed_vartime()),
         })
     }
 }
 
 impl RS256Sk {
-    pub fn new(pk: rsa::RsaPrivateKey) -> Self {
+    pub fn new(pk: rsa::PrivateKey) -> Self {
         Self(rsa::pkcs1v15::SigningKey::<sha2::Sha256>::new(pk))
     }
 
     pub fn random(bit_size: usize) -> anyhow::Result<Self> {
-        Ok(Self::new(rsa::RsaPrivateKey::new(
-            &mut rsa::rand_core::OsRng,
+        Ok(Self::new(rsa::PrivateKey::new(
+            &mut rand::rngs::SysRng,
             bit_size,
         )?))
     }
@@ -1018,12 +1015,12 @@ impl RS256Sk {
         Ok(self.0.to_pkcs8_pem(Default::default())?)
     }
 
-    pub fn as_rsa_priv(&self) -> &rsa::RsaPrivateKey {
-        AsRef::<rsa::RsaPrivateKey>::as_ref(&self.0)
+    pub fn as_rsa_priv(&self) -> &rsa::PrivateKey {
+        AsRef::<rsa::PrivateKey>::as_ref(&self.0)
     }
 
-    pub fn as_rsa_pub(&self) -> &rsa::RsaPublicKey {
-        AsRef::<rsa::RsaPublicKey>::as_ref(self.as_rsa_priv())
+    pub fn as_rsa_pub(&self) -> &rsa::PublicKey {
+        AsRef::<rsa::PublicKey>::as_ref(self.as_rsa_priv())
     }
 }
 
@@ -1200,9 +1197,9 @@ mod tests {
     fn test_rs256() {
         // from appendix A.2 of RFC 7515
         let sk = RS256Sk::new(
-            rsa::RsaPrivateKey::from_components(
+            rsa::PrivateKey::from_components(
                 // n
-                rsa::BigUint::from_bytes_be(
+                rsa::BoxedUint::from_be_slice_vartime(
                     &base64ct::Base64UrlUnpadded::decode_vec(concat!(
                         "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddx",
                         "HmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMs",
@@ -1214,11 +1211,11 @@ mod tests {
                     .unwrap(),
                 ),
                 // e
-                rsa::BigUint::from_bytes_be(
+                rsa::BoxedUint::from_be_slice_vartime(
                     &base64ct::Base64UrlUnpadded::decode_vec("AQAB").unwrap(),
                 ),
                 // d
-                rsa::BigUint::from_bytes_be(
+                rsa::BoxedUint::from_be_slice_vartime(
                     &base64ct::Base64UrlUnpadded::decode_vec(concat!(
                         "Eq5xpGnNCivDflJsRQBXHx1hdR1k6Ulwe2JZD50LpXyWPEAeP88vLNO97I",
                         "jlA7_GQ5sLKMgvfTeXZx9SE-7YwVol2NXOoAJe46sui395IW_GO-pWJ1O0",
@@ -1232,7 +1229,7 @@ mod tests {
                 // primes
                 vec![
                     // p
-                    rsa::BigUint::from_bytes_be(
+                    rsa::BoxedUint::from_be_slice_vartime(
                         &base64ct::Base64UrlUnpadded::decode_vec(concat!(
                             "4BzEEOtIpmVdVEZNCqS7baC4crd0pqnRH_5IB3jw3bcxGn6QLvnEtfdUdi",
                             "YrqBdss1l58BQ3KhooKeQTa9AB0Hw_Py5PJdTJNPY8cQn7ouZ2KKDcmnPG",
@@ -1241,7 +1238,7 @@ mod tests {
                         .unwrap(),
                     ),
                     // q
-                    rsa::BigUint::from_bytes_be(
+                    rsa::BoxedUint::from_be_slice_vartime(
                         &base64ct::Base64UrlUnpadded::decode_vec(concat!(
                             "uQPEfgmVtjL0Uyyx88GZFF1fOunH3-7cepKmtH4pxhtCoHqpWmT8YAmZxa",
                             "ewHgHAjLYsp1ZSe7zFYHj7C6ul7TjeLQeZD_YwD66t62wDmpe_HlB-TnBA",

@@ -794,7 +794,7 @@ impl PrepareConfig<Pcc> for auths::YiviConfig {
 
             self.server_key = Some(yivi::VerifyingKey::RS256(
                 jwt::RS256Vk::from_public_key_pem(std::str::from_utf8(&payload)?)
-                    .context("decoding public key at {pk_url}")?,
+                    .with_context(|| format!("decoding public key at {pk_url}"))?,
             ));
         }
 
