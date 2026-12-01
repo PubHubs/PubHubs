@@ -174,7 +174,7 @@ impl HubMacKey {
     /// Macs a `hub_id`: returns `HMAC-SHA256(self, hub_id)`, the hub id blinded so PHC can not
     /// see what hub is being visited.
     pub fn mac(&self, hub_id: &id::Id) -> id::Id {
-        use hmac::Mac as _;
+        use hmac::{KeyInit as _, Mac as _};
 
         // Standalone HMAC-SHA256 (cf. `jwt::HS256`), vector-locked with the Python hub's
         // `verify_hub_id_mac` via the `hub_id_mac_vector` test — kept off the JWT layer on purpose.

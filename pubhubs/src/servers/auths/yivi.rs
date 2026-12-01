@@ -561,6 +561,8 @@ impl ChainedSessionsBackend {
     }
 
     async fn handle_create_session(&mut self, resp_sender: CreateSessionCrs) {
+        self.expire_next();
+
         // `sessions.len()` is the live count; `expiry_queue` may still hold ids of sessions that
         // already completed (see its docstring), so it must not be used here.
         let max_sessions = self.ctx.chained_sessions_config.max_sessions;
