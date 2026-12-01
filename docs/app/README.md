@@ -260,7 +260,5 @@ Setting up for a review:
 
 - **Video calls on a real device** don't work in development: the test hubs give the browser
   `LIVEKIT_URL` as `http://localhost:<port>`, which a phone can't reach.
-- **The iOS bridge filter** (`PubHubsBridgeViewController`) is not tested on a device yet; see
-  [Hub isolation](hub-isolation.md#known-gaps).
 - **iOS release builds** keep `NSAllowsLocalNetworking` and the `localhost` App Transport Security
   exception from `Info.template.plist`. `cap:sync:ios:release` only removes the networkhost address.
