@@ -68,8 +68,7 @@
 							class="text-accent-primary hover:underline"
 							:title="source"
 						>
-							<span class="text-on-surface-dim">[{{ getUrlDomain(source) }}]</span>
-							{{ source }}
+							{{ getUrlDisplay(source) }}
 						</a>
 						<span v-else>{{ source }}</span>
 					</li>
@@ -184,11 +183,13 @@
 	};
 
 	/**
-	 * Extracts the hostname from a URL for display.
-	 * Shows users where the link will take them.
+	 * The URL as shown: led by its hostname, so users see where the link takes them, without the protocol and the bare
+	 * trailing slash that only add noise. The full URL stays in the link's title.
 	 */
-	const getUrlDomain = (text: string): string => {
+	const getUrlDisplay = (text: string): string => {
 		const url = parseUrl(text);
-		return url?.hostname ?? '';
+		if (!url) return text;
+		const path = url.pathname === '/' ? '' : url.pathname;
+		return `${url.host}${path}${url.search}${url.hash}`;
 	};
 </script>

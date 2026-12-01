@@ -45,7 +45,7 @@
 				/>
 				<span class="gap-050 inline-flex items-center">
 					<Icon
-						type="chat-circle-text"
+						type="chats"
 						size="sm"
 					/>
 					<span class="text-label-small">{{ nrOfComments }}</span>

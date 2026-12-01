@@ -8,7 +8,7 @@
 	>
 		<div class="flex items-center gap-150">
 			<Icon
-				:type="roomType === 'public' ? 'chats-circle' : 'shield'"
+				:type="roomIcon"
 				class="shrink-0"
 			/>
 			<p class="truncate font-semibold">
@@ -44,7 +44,7 @@
 			:title="name"
 		>
 			<Icon
-				:type="roomType === 'public' ? 'chats-circle' : 'shield'"
+				:type="roomIcon"
 				class="shrink-0"
 			/>
 			<p class="truncate font-semibold">
@@ -102,8 +102,11 @@
 	import Icon from '@hub-client/components/elements/Icon.vue';
 	import TableRowCell from '@hub-client/components/rooms/TableRowCell.vue';
 
+	// Models
+	import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
+
 	// Stores
-	import { useSettings } from '@hub-client/stores/settings';
+	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useYivi } from '@hub-client/stores/yivi';
 
 	// Props
@@ -130,6 +133,13 @@
 	const { t } = useI18n();
 	const settings = useSettings();
 	const yiviStore = useYivi();
+
+	// Same order as RoomLink: a secured forum room shows as secured
+	const roomIcon = computed(() => {
+		if (props.roomType === 'secured') return 'shield';
+		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && props.roomTypeValue === RoomType.PH_FORUM_ROOM) return 'chats';
+		return 'chats-circle';
+	});
 
 	const roomTypeDisplay = computed(() => {
 		const prefixKey = props.roomType === 'public' ? 'rooms.room_type_prefix_public' : 'rooms.room_type_prefix_secured';

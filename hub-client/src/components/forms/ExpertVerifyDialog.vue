@@ -142,11 +142,13 @@
 	import ValidatedForm from '@hub-client/components/forms/elements/ValidatedForm.vue';
 	import Dialog from '@hub-client/components/ui/Dialog.vue';
 
+	// Composables
+	import { useExpertVerification } from '@hub-client/composables/moderation/expert-verification.composable';
+
 	// Models
 	import { type TExpertProfileContent, type TExpertVerificationType } from '@hub-client/models/events/TExpertEvent';
 
 	// Stores
-	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useSettings } from '@hub-client/stores/settings';
 
 	// Types
@@ -174,7 +176,7 @@
 
 	const { t } = useI18n();
 	const settings = useSettings();
-	const pubhubsStore = usePubhubsStore();
+	const { getMyExpertProfile } = useExpertVerification();
 	const isMobile = computed(() => settings.isMobileState);
 	const isEditMode = computed(() => !!props.initialVerificationType);
 	const dialogTitle = computed(() => (isEditMode.value ? t('expert.edit_assessment') : t('expert.verify_message')));
@@ -198,10 +200,9 @@
 
 	onMounted(async () => {
 		try {
-			const event = pubhubsStore.client.getAccountData('pubhubs.expert_profile');
-			profile.value = event?.getContent() as TExpertProfileContent | undefined;
+			profile.value = await getMyExpertProfile();
 		} catch {
-			// Account data not set
+			// Treated as no profile: the dialog then offers to set one
 			profile.value = undefined;
 		}
 

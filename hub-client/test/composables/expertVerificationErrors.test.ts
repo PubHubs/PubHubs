@@ -7,9 +7,6 @@ import { defineComponent } from 'vue';
 // Composables
 import { useExpertVerification } from '@hub-client/composables/moderation/expert-verification.composable';
 
-// Logic
-import { setUpi18n } from '@hub-client/i18n';
-
 // Models
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -17,6 +14,9 @@ import { UserPowerLevel } from '@hub-client/models/users/TUser';
 import { useDialog } from '@hub-client/stores/dialog';
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
+
+// Logic
+import { setUpi18n } from '@hub-client/i18n';
 
 const ROOM_ID = '!expert:example.org';
 const EVENT_ID = '$target:example.org';
@@ -49,10 +49,10 @@ const setup = () => {
 	rooms.currentRoomId = ROOM_ID;
 
 	const pubhubs = usePubhubsStore(pinia);
-	// `verifyMessage` reads credentials off account data before sending; saving the profile writes them back.
+	// `verifyMessage` reads credentials off the expert profile field before sending; saving the profile writes them back.
 	pubhubs.client = {
-		getAccountData: () => ({ getContent: () => ({ credentials: 'Prof. of Testing' }) }),
-		setAccountData: vi.fn(),
+		http: { authedRequest: async () => ({ 'nl.pubhubs.expert_profile': { credentials: 'Prof. of Testing' } }) },
+		setExtendedProfileProperty: vi.fn(),
 	} as unknown as typeof pubhubs.client;
 
 	let composable!: Composable;
@@ -148,7 +148,7 @@ describe('expert verification failure reporting', () => {
 
 	test('a failed profile save reports why and keeps the dialog open', async () => {
 		const { composable, pubhubs } = setup();
-		vi.mocked(pubhubs.client.setAccountData).mockRejectedValue(new Error('boom'));
+		vi.mocked(pubhubs.client.setExtendedProfileProperty).mockRejectedValue(new Error('boom'));
 
 		composable.openExpertProfileDialog();
 		await composable.onExpertProfileDialogSubmit({ credentials: 'Prof. of Testing' });

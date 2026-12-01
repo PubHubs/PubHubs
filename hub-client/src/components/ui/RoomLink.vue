@@ -41,7 +41,7 @@
 	const roomIcon = computed(() => {
 		if (rooms.roomIsSecure(props.roomId)) return 'shield';
 		const entry = rooms.roomList.find((r) => r.roomId === props.roomId);
-		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && entry?.roomType === RoomType.PH_FORUM_ROOM) return 'chat-circle-text';
+		if (settings.isFeatureEnabled(FeatureFlag.forumRooms) && entry?.roomType === RoomType.PH_FORUM_ROOM) return 'chats';
 		return 'chats-circle';
 	});
 

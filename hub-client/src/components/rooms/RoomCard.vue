@@ -10,7 +10,7 @@
 			/>
 			<Icon
 				v-else-if="isForumRoom()"
-				type="chat-circle-text"
+				type="chats"
 			/>
 			<H2 class="line-clamp-2">{{ room.name }}</H2>
 		</div>

@@ -152,7 +152,7 @@
 						>
 						<MenuItem
 							:to="{ name: 'manage-roles' }"
-							icon="user-circle-check"
+							icon="key"
 							@click="hubSettings.hideBar()"
 							>{{ t('menu.admin_tools_roles') }}</MenuItem
 						>
@@ -173,7 +173,7 @@
 						>
 						<MenuItem
 							:to="{ name: 'manage-users' }"
-							icon="users"
+							icon="user-gear"
 							@click="hubSettings.hideBar()"
 							>{{ t('menu.admin_tools_users') }}</MenuItem
 						>
@@ -239,13 +239,6 @@
 	const moderationRoutes = new Set(['hub-settings', 'manage-rooms', 'manage-users', 'manage-roles', 'reports', 'editroom']);
 	const showModerationMenu = ref(moderationRoutes.has(route.name as string));
 
-	watch(
-		() => route.name,
-		(name) => {
-			showModerationMenu.value = moderationRoutes.has(name as string);
-		},
-	);
-
 	const isMobile = computed(() => settings.isMobileState);
 	// While loading without a list as last known, the sections stay, to show that rooms are coming.
 	const loadingWithoutStoredList = computed(() => !rooms.roomsLoaded && !rooms.showsStoredRoomList);
@@ -255,11 +248,6 @@
 	const isHubAdmin = computed(() => roles.userIsHubAdmin());
 	const isModerator = computed(() => roles.userIsHubStewardOrHigher());
 
-	// If the user loses moderator status, drop back to the rooms view.
-	watch(isModerator, (canModerate) => {
-		if (!canModerate) showModerationMenu.value = false;
-	});
-
 	// Rail pill, mirroring the global bar's: aligns to whichever MenuItem carries `data-rail-active`.
 	// Positions are measured relative to menuRoot; since the pill scrolls with the content, scrolling
 	// needs no handling. The ResizeObserver catches layout shifts (collapsed sections, list changes).
@@ -268,12 +256,12 @@
 	let menuResizeObserver: ResizeObserver | undefined;
 
 	// Like a MenuItem: on mobile the page sits next to this menu, so slide over to it
-	function openProfile() {
+	const openProfile = () => {
 		scrollToEnd();
 		router.push({ name: 'profile-page' });
-	}
+	};
 
-	function updatePill() {
+	const updatePill = () => {
 		const root = menuRoot.value;
 		const itemRect = root?.querySelector<HTMLElement>('[data-rail-active]')?.getBoundingClientRect();
 		if (!root || !itemRect || itemRect.height === 0) {
@@ -283,12 +271,7 @@
 		pill.height = Math.round(itemRect.height * 0.6);
 		pill.top = itemRect.top - root.getBoundingClientRect().top + itemRect.height / 2;
 		pill.visible = true;
-	}
-
-	watch(
-		() => route.fullPath,
-		() => nextTick(updatePill),
-	);
+	};
 
 	onMounted(() => {
 		nextTick(updatePill);
@@ -297,4 +280,19 @@
 	});
 
 	onBeforeUnmount(() => menuResizeObserver?.disconnect());
+
+	// If the user loses moderator status, drop back to the rooms view.
+	watch(isModerator, (canModerate) => {
+		if (!canModerate) showModerationMenu.value = false;
+	});
+	watch(
+		() => route.fullPath,
+		() => nextTick(updatePill),
+	);
+	watch(
+		() => route.name,
+		(name) => {
+			showModerationMenu.value = moderationRoutes.has(name as string);
+		},
+	);
 </script>

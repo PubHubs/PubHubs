@@ -53,9 +53,7 @@ function useModerationRedCard(base: ReturnType<typeof useModerationBase>) {
 		redCardDialog.visible = true;
 	};
 
-	const onRedCardDialogSubmit = (reason: string) => {
-		issueRedCard(redCardDialog.roomId, redCardDialog.memberId, reason);
-	};
+	const onRedCardDialogSubmit = (reason: string) => issueRedCard(redCardDialog.roomId, redCardDialog.memberId, reason);
 
 	return {
 		// Reactive state

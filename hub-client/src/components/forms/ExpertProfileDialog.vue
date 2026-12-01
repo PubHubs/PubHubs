@@ -23,6 +23,7 @@
 			<H3>{{ $t('expert.profile_description') }}</H3>
 			<TextField
 				v-model="credentials"
+				:placeholder="$t('expert.credentials_placeholder')"
 				:validation="{ required: true, maxLength: 200 }"
 				@keydown.esc.stop
 				>{{ $t('expert.credentials') }}</TextField
@@ -31,6 +32,7 @@
 				<div class="flex items-end gap-100">
 					<TextField
 						v-model="specializationInput"
+						:placeholder="$t('expert.specializations_placeholder')"
 						:validation="{ maxLength: 50 }"
 						class="grow"
 						@keydown.enter.prevent="addSpecialization()"
@@ -68,6 +70,7 @@
 			</div>
 			<TextField
 				v-model="institution"
+				:placeholder="$t('expert.institution_placeholder')"
 				:validation="{ required: false, maxLength: 100 }"
 				@keydown.esc.stop
 				>{{ $t('expert.institution') }}</TextField
@@ -110,11 +113,13 @@
 	import ValidatedForm from '@hub-client/components/forms/elements/ValidatedForm.vue';
 	import Dialog from '@hub-client/components/ui/Dialog.vue';
 
+	// Composables
+	import { useExpertVerification } from '@hub-client/composables/moderation/expert-verification.composable';
+
 	// Models
 	import { type TExpertProfileContent } from '@hub-client/models/events/TExpertEvent';
 
 	// Stores
-	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useSettings } from '@hub-client/stores/settings';
 
 	// Types
@@ -132,7 +137,7 @@
 	}>();
 
 	const settings = useSettings();
-	const pubhubsStore = usePubhubsStore();
+	const { getMyExpertProfile } = useExpertVerification();
 	const isMobile = computed(() => settings.isMobileState);
 
 	const isLoading = ref(true);
@@ -155,15 +160,14 @@
 
 	onMounted(async () => {
 		try {
-			const event = pubhubsStore.client.getAccountData('pubhubs.expert_profile');
-			const profile = event?.getContent() as TExpertProfileContent | undefined;
+			const profile = await getMyExpertProfile();
 			if (profile) {
 				credentials.value = profile.credentials ?? '';
 				specializations.value = profile.specializations ?? [];
 				institution.value = profile.institution ?? '';
 			}
 		} catch {
-			// Account data not set
+			// Starts empty, so the expert can still enter a profile and save it
 		}
 		isLoading.value = false;
 	});

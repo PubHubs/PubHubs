@@ -102,9 +102,16 @@
 	import { useSettings } from '@hub-client/stores/settings';
 
 	// Props
-	const props = defineProps<{
-		user: TUserAccount;
-	}>();
+	const props = withDefaults(
+		defineProps<{
+			// Room to preselect, e.g. the one the request is started from
+			roomId?: string;
+			user: TUserAccount;
+		}>(),
+		{
+			roomId: undefined,
+		},
+	);
 
 	const emit = defineEmits(['close']);
 
@@ -133,7 +140,7 @@
 		user: { name: '' } as { name: string; displayname?: string },
 		message: '',
 		attributes: [yiviAttributes[0]], // e-mail
-		where_room: { room_id: '', name: '' },
+		where_room: { room_id: '', name: '' } as TPublicRoom,
 		purpose: purposeOptions[0],
 	});
 
@@ -167,6 +174,11 @@
 			name: props.user.name,
 			displayname: props.user.displayname,
 		} as TUserAccount;
+
+		// The option object itself, so the dropdown recognises it as selected. If it isn't applicable (no rights there, or the
+		// user isn't in it) the applicableRoomOptions watcher clears it again.
+		const preselectedRoom = publicRooms.value.find((room) => room.room_id === props.roomId);
+		if (preselectedRoom) form.value.where_room = preselectedRoom;
 	});
 
 	watch(

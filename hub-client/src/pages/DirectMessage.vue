@@ -7,7 +7,7 @@
 		>
 			<!-- Left: DM title (on mobile, show conversation name when sidebar is open) -->
 			<div class="flex min-w-0 flex-1 items-center gap-150 overflow-x-hidden">
-				<Icon type="chat-circle-text" />
+				<Icon type="chat-circle" />
 				<H3 class="text-on-surface w-full min-w-0">
 					<TruncatedText class="font-headings text-h3 font-semibold">
 						<span v-if="isMobile && sidebar.isOpen.value && sidebar.selectedDMRoom.value">
@@ -306,17 +306,6 @@
 			});
 	});
 
-	// The other side of every conversation on screen, asked about in one go: a deleted account
-	// keeps its row in the list, but must not keep its pseudonym on it.
-	watch(
-		sortedPrivateRooms,
-		(entries) => {
-			const others = entries.flatMap((entry) => getOtherRoomMembers(entry.room, userStore.userId));
-			if (others.length > 0) ensureKnown(others);
-		},
-		{ immediate: true },
-	);
-
 	const mobileConversationTitle = computed(() => {
 		const room = sidebar.selectedDMRoom.value;
 		if (!room) return '';
@@ -345,13 +334,64 @@
 	});
 
 	// Uses sidebar state, falling back to lastDMRoomId or route query (which survives closeInstantly)
-	function findTargetRoom(entries: PrivateRoomEntry[]): Room | undefined {
+	const findTargetRoom = (entries: PrivateRoomEntry[]): Room | undefined => {
 		if (sidebar.selectedDMRoom.value) return sidebar.selectedDMRoom.value;
 		if (sidebar.lastDMRoomId.value) return entries.find((e) => e.room.roomId === sidebar.lastDMRoomId.value)?.room;
 		const roomIdFromQuery = route.query.roomId as string | undefined;
 		if (roomIdFromQuery) return rooms.rooms[roomIdFromQuery] as Room | undefined;
 		return undefined;
-	}
+	};
+
+	const loadPrivateRooms = async () => {
+		try {
+			await rooms.waitForInitialRoomsLoaded();
+			const roomsList = rooms.loadedPrivateRooms;
+			for (const room of roomsList) {
+				await rooms.joinRoomListRoom(room.roomId);
+			}
+			const roomIdFromQuery = route.query.roomId as string | undefined;
+			if (roomIdFromQuery && !roomsList.find((r) => r.roomId === roomIdFromQuery)) {
+				await rooms.joinRoomListRoom(roomIdFromQuery);
+			}
+		} finally {
+			dmLoading.value = false;
+		}
+	};
+
+	const lastEventTimeStamp = (room: Room): number => {
+		const messageEvents = room.getLiveTimelineEvents().filter((event) => event.getType() === EventType.RoomMessage);
+
+		if (messageEvents.length === 0) {
+			// Fall back to room creation date so empty rooms correctly order
+			const timeline = room.matrixRoom.getLiveTimeline();
+			const createEvent = timeline?.getState(EventTimeline.FORWARDS)?.getStateEvents(EventType.RoomCreate, '');
+			return createEvent?.event?.origin_server_ts ?? 0;
+		}
+
+		messageEvents.sort((a, b) => b.localTimestamp - a.localTimestamp);
+		return messageEvents[0].localTimestamp;
+	};
+
+	const openDMRoom = (room: Room) => {
+		sidebar.openDMRoom(room);
+		if (!isMobile.value) {
+			selectedRoom.value = room;
+		}
+	};
+
+	const leaveConversation = async (room: Room) => {
+		if (await dialog.okcancel(t('rooms.leave_dm_sure'))) {
+			await pubhubs.leaveDMRoom(room);
+			if (selectedRoom.value?.roomId === room.roomId) {
+				selectedRoom.value = null;
+			}
+			sidebar.close();
+		}
+	};
+
+	const onScrollToEventId = (ev: { eventId: string; threadId?: string }) => {
+		scrollToEventId.value = ev.eventId;
+	};
 
 	onMounted(async () => {
 		await loadPrivateRooms();
@@ -380,60 +420,20 @@
 		},
 	);
 
+	// The other side of every conversation on screen, asked about in one go: a deleted account
+	// keeps its row in the list, but must not keep its pseudonym on it.
+	watch(
+		sortedPrivateRooms,
+		(entries) => {
+			const others = entries.flatMap((entry) => getOtherRoomMembers(entry.room, userStore.userId));
+			if (others.length > 0) ensureKnown(others);
+		},
+		{ immediate: true },
+	);
+
 	onBeforeRouteLeave((to) => {
 		if (to.name === 'room') {
 			sidebar.closeInstantly();
 		}
 	});
-
-	async function loadPrivateRooms() {
-		try {
-			await rooms.waitForInitialRoomsLoaded();
-			const roomsList = rooms.loadedPrivateRooms;
-			for (const room of roomsList) {
-				await rooms.joinRoomListRoom(room.roomId);
-			}
-			const roomIdFromQuery = route.query.roomId as string | undefined;
-			if (roomIdFromQuery && !roomsList.find((r) => r.roomId === roomIdFromQuery)) {
-				await rooms.joinRoomListRoom(roomIdFromQuery);
-			}
-		} finally {
-			dmLoading.value = false;
-		}
-	}
-
-	function lastEventTimeStamp(room: Room): number {
-		const messageEvents = room.getLiveTimelineEvents().filter((event) => event.getType() === EventType.RoomMessage);
-
-		if (messageEvents.length === 0) {
-			// Fall back to room creation date so empty rooms correctly order
-			const timeline = room.matrixRoom.getLiveTimeline();
-			const createEvent = timeline?.getState(EventTimeline.FORWARDS)?.getStateEvents(EventType.RoomCreate, '');
-			return createEvent?.event?.origin_server_ts ?? 0;
-		}
-
-		messageEvents.sort((a, b) => b.localTimestamp - a.localTimestamp);
-		return messageEvents[0].localTimestamp;
-	}
-
-	function openDMRoom(room: Room) {
-		sidebar.openDMRoom(room);
-		if (!isMobile.value) {
-			selectedRoom.value = room;
-		}
-	}
-
-	async function leaveConversation(room: Room) {
-		if (await dialog.okcancel(t('rooms.leave_dm_sure'))) {
-			await pubhubs.leaveDMRoom(room);
-			if (selectedRoom.value?.roomId === room.roomId) {
-				selectedRoom.value = null;
-			}
-			sidebar.close();
-		}
-	}
-
-	function onScrollToEventId(ev: { eventId: string; threadId?: string }) {
-		scrollToEventId.value = ev.eventId;
-	}
 </script>

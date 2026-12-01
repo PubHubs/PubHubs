@@ -5,7 +5,7 @@
 			:class="isMobile ? 'pl-700' : 'pl-400'"
 		>
 			<div class="flex w-fit items-center gap-150 overflow-hidden">
-				<Icon type="users" />
+				<Icon type="user-gear" />
 				<H3 class="font-headings text-h3 text-on-surface font-semibold">
 					{{ t('menu.admin_tools_users') }}
 				</H3>
@@ -68,9 +68,9 @@
 				<EditUserForm
 					v-else
 					:administrator="currentAdministrator"
-					:display-name="selectedUserDisplayName!"
 					:user-id="selectedUserById!"
 					@close="closeUserInRoomForm"
+					@select-room="toggleUserSidebar"
 				/>
 				<DisclosureRequestForm
 					v-if="showAskDisclosureAttrsForm && selectedUser"
@@ -141,5 +141,6 @@
 		selectUser,
 		openUserInRoomForm,
 		closeUserInRoomForm,
+		toggleUserSidebar,
 	} = useManageUsers();
 </script>
