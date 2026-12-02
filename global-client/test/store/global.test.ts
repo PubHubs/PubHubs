@@ -256,6 +256,8 @@ describe('Global', () => {
 			const hubs = useHubs();
 			expect(hubs.hubsArray).toHaveLength(1);
 			expect(hubs.hub('testhub1id')).toBeTypeOf('object');
+			// Kept so the app can tell a hub that is too old for it (hubVersion.ts).
+			expect(hubs.hub('testhub1id')?.hubVersion).toEqual('versionHub1');
 		});
 		test('fetching a hub that does not exist loads nothing', async () => {
 			const global = useGlobal();

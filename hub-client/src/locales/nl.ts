@@ -42,6 +42,8 @@ const nl = {
 	},
 	errors: {
 		needs_connection: 'Hiervoor is een internetverbinding nodig. Controleer je verbinding en probeer het opnieuw.',
+		hub_too_old:
+			'Deze hub draait een oudere versie van PubHubs dan de app ondersteunt. Totdat de hub is bijgewerkt, kun je hem bezoeken met PubHubs in je browser.',
 		oops: 'OEPS!',
 		error: 'Helaas, er is een fout opgetreden. <a href="https://www.pubhubs.net/nl/help/contact/" target="_blank" class="text-accent-primary">Neem contact op met de ontwikkelaars</a>.\n\n {0}',
 		server: 'Serverfout',

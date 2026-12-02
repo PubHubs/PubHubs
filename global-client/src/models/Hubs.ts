@@ -31,6 +31,8 @@ class Hub {
 	readonly serverUrl: string;
 	description: string;
 	logo: string;
+	/** The `hub_version` from the hub's `.ph/info`, so the app can tell a hub that is too old for it (hubVersion.ts). */
+	hubVersion?: string;
 
 	private readonly settingsStore: SettingsStore;
 

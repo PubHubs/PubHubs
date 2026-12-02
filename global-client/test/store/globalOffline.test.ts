@@ -191,6 +191,7 @@ describe('the hub list without PHC', () => {
 		expect(useHubs().hubsArray).toHaveLength(3);
 		await expect(global.getAllHubs()).resolves.toBeUndefined();
 		expect(useHubs().hub('testhub0id')?.serverUrl).toBe('http://hubtest0/');
+		expect(useHubs().hub('testhub0id')?.hubVersion).toBe('versionHub0');
 		expect(global.hubsLoading).toBe(false);
 	});
 
