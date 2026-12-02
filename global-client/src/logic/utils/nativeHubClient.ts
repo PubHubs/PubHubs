@@ -3,6 +3,8 @@
 // (see hub-client/src/logic/utils/nativeHubOrigin.ts).
 import { Capacitor } from '@capacitor/core';
 
+import { isHubVersionSupported } from '@global-client/logic/utils/hubVersion';
+
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { nativeHubOrigin } from '@hub-client/logic/utils/nativeHubOrigin';
 
@@ -19,6 +21,12 @@ type HubAddress = Pick<Hub, 'hubId' | 'url' | 'serverUrl'>;
 // The origin the hub's client runs on, which the messagebox handshake with its iframes must match.
 function hubClientOrigin(hub: HubAddress): string {
 	return Capacitor.isNativePlatform() ? nativeHubOrigin(hub.hubId, window.location.protocol) : hub.url;
+}
+
+// Whether the hub-client we would load can run against this hub. On the web the hub serves its own, so
+// it always can; the app's bundled one needs a hub that is recent enough (hubVersion.ts).
+function hubClientSupported(hub: Pick<Hub, 'hubVersion'>): boolean {
+	return !Capacitor.isNativePlatform() || isHubVersionSupported(hub.hubVersion);
 }
 
 function hubIndexBase(hub: HubAddress): string {
@@ -51,4 +59,4 @@ async function hubHandshakeOptions(hub: HubAddress): Promise<HandshakeOptions> {
 	}
 }
 
-export { hubClientOrigin, hubHandshakeOptions, hubIndexBase, hubMatrixApiUrl, hubMiniclientBase };
+export { hubClientOrigin, hubClientSupported, hubHandshakeOptions, hubIndexBase, hubMatrixApiUrl, hubMiniclientBase };

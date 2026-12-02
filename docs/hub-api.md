@@ -34,6 +34,32 @@ a hub admin, and "moderator" a moderator of the room (a steward, in the code).
 The modules are configured in `homeserver.yaml`; see
 `pubhubs_hub/matrix_test_config/homeserver.yaml` for the main options.
 
+## Compatibility with the app
+
+On the web every hub serves its own hub client, so the client and this API always come from the
+same release. The [app](app/README.md) bundles one hub client for all hubs, so it meets hubs of
+other releases in both directions:
+
+- **Older hubs.** Hubs are updated by their own operators, so after a release some hubs still run
+  the previous one while the app already has the new hub client.
+- **Newer hubs.** Users update the app when they like, so an updated hub still gets requests from
+  the hub client of older app versions.
+
+To keep both working, changes to this API follow these rules:
+
+- **Within a minor version, only add.** New endpoints and new response fields are fine. Don't
+  remove or rename an endpoint or field, or change what it means or which requests it accepts.
+- **The hub client copes with a hub that lacks something new.** When it starts using an endpoint
+  or field from the same release, it treats a `404` or a missing field as "this hub doesn't have
+  it yet" and leaves the feature out, rather than showing an error.
+- **Remove only what no app still uses.** An endpoint the hub client stopped using stays until the
+  app versions that use it are no longer supported.
+- **Raise the app's minimum when there is no other way.** The app refuses hubs older than
+  `MIN_HUB_VERSION` in `global-client/src/logic/utils/hubVersion.ts`, and tells the user so instead
+  of opening a hub that half works. It reads the hub's release from `hub_version` in `.ph/info`.
+  Raise it when the hub client can't work with an older hub at all; users of those hubs then have
+  to use the web until their hub is updated.
+
 ## Secured rooms
 
 A secured room can only be joined after disclosing certain Yivi attributes. The `HubClientApi`

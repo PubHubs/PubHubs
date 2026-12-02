@@ -128,8 +128,11 @@ in a debug build's console makes servers look unreachable; see [Offline](offline
   [Offline](offline.md)). Saving the consent fails too, so the user can't get in until the hub is
   updated.
 - So external hubs have to update to a release with app support before their users can use them in
-  the app. We still have to decide whether the app should check `hub_version` from `.ph/info` and
-  say so, instead of looking offline.
+  the app. The app checks `hub_version` from `.ph/info`, and for a hub older than
+  `MIN_HUB_VERSION` (3.6.0, in `global-client/src/logic/utils/hubVersion.ts`) it says the hub is too
+  old instead of opening it. A hub whose version it can't read (`n/a` on development hubs) is
+  opened as before. See [Compatibility with the app](../hub-api.md#compatibility-with-the-app) for
+  how hubs and the app's hub client stay compatible across releases.
 
 ## Release builds
 

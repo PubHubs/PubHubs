@@ -45,7 +45,7 @@
 
 	// Logic
 	import { cacheBust } from '@global-client/logic/utils/cacheBust';
-	import { hubMatrixApiUrl, hubMiniclientBase } from '@global-client/logic/utils/nativeHubClient';
+	import { hubClientSupported, hubMatrixApiUrl, hubMiniclientBase } from '@global-client/logic/utils/nativeHubClient';
 
 	// Stores
 	import { useGlobal } from '@global-client/stores/global';
@@ -85,7 +85,10 @@
 	// A miniclient is only worth its own MatrixClient once it can authenticate and its badge is
 	// actually wanted. Handed to the gate so this hub only takes a turn in the start queue while it
 	// could use one — a hub still waiting for its token would otherwise spend a turn on nothing.
-	const canStartMiniclient = computed(() => !!hub.value && !!authInfo.value && settings.isFeatureEnabled(FeatureFlag.unreadCounter));
+	// A hub too old for the app's hub-client gets none either (hubVersion.ts).
+	const canStartMiniclient = computed(
+		() => !!hub.value && hubClientSupported(hub.value) && !!authInfo.value && settings.isFeatureEnabled(FeatureFlag.unreadCounter),
+	);
 
 	const mayStartMiniclient = useMiniclientStartSlot(canStartMiniclient);
 

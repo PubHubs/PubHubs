@@ -1,4 +1,5 @@
 // Packages
+import { Capacitor } from '@capacitor/core';
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -163,6 +164,36 @@ describe('Hub.vue', () => {
 			expect(push).toHaveBeenCalledWith({ name: 'hubs-overview' });
 			expect(hubs.changeHub).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'TestHub0' }));
 			expect(useSettings().getLastVisitedHub).not.toEqual('testhub0id');
+		});
+	});
+
+	describe('a hub older than the app supports', () => {
+		beforeEach(() => {
+			const hub = hubs.hub('testhub0id');
+			if (hub) hub.hubVersion = 'v3.5.5';
+		});
+
+		test('is not entered in the app, which says why instead', async () => {
+			vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+			global.loggedIn = true;
+			const enterStart = vi.spyOn(HubModel.prototype, 'enterStartEP');
+			const router = createRouter({ history: createMemoryHistory(), routes });
+			await router.push('/hub/TestHub0');
+			await router.isReady();
+			const push = vi.spyOn(router, 'push').mockResolvedValue(undefined);
+
+			shallowMount(Hub, { global: { plugins: [router] } });
+			await flushPromises();
+
+			expect(push).toHaveBeenCalledWith({ name: 'error', query: { errorKey: 'errors.hub_too_old' } });
+			expect(enterStart).not.toHaveBeenCalled();
+			expect(hubs.changeHub).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'TestHub0' }));
+		});
+
+		test('is entered on the web, where it serves its own hub client', async () => {
+			await mountHub('/hub/TestHub0');
+
+			expect(hubs.changeHub).toHaveBeenCalledWith(expect.objectContaining({ name: 'TestHub0' }));
 		});
 	});
 

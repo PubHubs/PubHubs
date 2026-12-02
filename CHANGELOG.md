@@ -19,6 +19,7 @@ _Sort as in this example list
 - [NEW] Expert/Steward invitations can be sent and accepted from the userdetails sidebar.
 - [IMPROVED] Redesigned the edit user form on the manage users page.
 - [IMPROVED] It is now possible to navigate to a room or user from the manageroles page sidebar.
+- [IMPROVED] The app now says when a hub is too old for it, instead of opening a hub that only half works.
 
 ## 30 November 2026 - v3.6.1
 

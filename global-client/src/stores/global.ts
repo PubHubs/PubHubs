@@ -476,6 +476,7 @@ const useGlobal = defineStore('global', {
 						.getHubInfo(serverUrl)
 						.then((hubInfo) => {
 							const hub = new Hub(item.id, item.name, hubInfo.hub_client_url, serverUrl, item.description);
+							hub.hubVersion = hubInfo.hub_version;
 							// Add the hub to the store here already so an offline hub cant delay the loading of online hubs.
 							hubsStore.addHub(hub);
 						})

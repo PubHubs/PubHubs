@@ -6,7 +6,7 @@ import { Hub } from '@global-client/models/Hubs';
 
 const STORAGE_KEY = 'ph:hubs-cache';
 
-type CachedHub = Pick<Hub, 'hubId' | 'hubName' | 'url' | 'serverUrl' | 'description'>;
+type CachedHub = Pick<Hub, 'hubId' | 'hubName' | 'url' | 'serverUrl' | 'description' | 'hubVersion'>;
 
 function loadHubsCache(): { [index: string]: Hub } {
 	const hubs: { [index: string]: Hub } = {};
@@ -14,6 +14,7 @@ function loadHubsCache(): { [index: string]: Hub } {
 		const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]') as CachedHub[];
 		for (const item of cached) {
 			hubs[item.hubId] = new Hub(item.hubId, item.hubName, item.url, item.serverUrl, item.description);
+			hubs[item.hubId].hubVersion = item.hubVersion;
 		}
 	} catch {
 		// Unreadable: start without a cache.
@@ -22,7 +23,14 @@ function loadHubsCache(): { [index: string]: Hub } {
 }
 
 function saveHubsCache(hubs: { [index: string]: Hub }): void {
-	const cached: CachedHub[] = Object.values(hubs).map(({ hubId, hubName, url, serverUrl, description }) => ({ hubId, hubName, url, serverUrl, description }));
+	const cached: CachedHub[] = Object.values(hubs).map(({ hubId, hubName, url, serverUrl, description, hubVersion }) => ({
+		hubId,
+		hubName,
+		url,
+		serverUrl,
+		description,
+		hubVersion,
+	}));
 	localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
 }
 

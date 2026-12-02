@@ -16,7 +16,7 @@
 	import { useRoute, useRouter } from 'vue-router';
 
 	import { cacheBust } from '@global-client/logic/utils/cacheBust';
-	import { hubIndexBase, hubMatrixApiUrl } from '@global-client/logic/utils/nativeHubClient';
+	import { hubClientSupported, hubIndexBase, hubMatrixApiUrl } from '@global-client/logic/utils/nativeHubClient';
 
 	import { isNetworkError } from '@hub-client/logic/core/networkError';
 	import { createLogger } from '@hub-client/logic/logging/Logger';
@@ -113,6 +113,12 @@
 		if (!hub) {
 			logger.error(`Could not find hub '${id}'`);
 			router.push({ name: 'hubs-overview' });
+			return false;
+		}
+		// Checked before entering the hub, so the app does not log in to a hub it can't show.
+		if (!hubClientSupported(hub)) {
+			logger.warn(`Hub '${hub.name}' runs ${hub.hubVersion}, which is older than the app supports`);
+			router.push({ name: 'error', query: { errorKey: 'errors.hub_too_old' } });
 			return false;
 		}
 		const hubId = hub.hubId ?? '';

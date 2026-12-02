@@ -44,6 +44,9 @@ const en = {
 		// Shown for things that need the servers (entering a hub for the first time, logging in) while
 		// they can't be reached.
 		needs_connection: 'This needs an internet connection. Check your connection and try again.',
+		// Shown in the app for a hub that is older than the app's hub client supports.
+		hub_too_old:
+			'This hub runs an older version of PubHubs than the app supports. Until the hub is updated, you can visit it with PubHubs in your browser.',
 		oops: 'OOPS!',
 		error: 'Unfortunately an error occured. Please <a href="https://www.pubhubs.net/en/help/contact/" target="_blank" class="text-accent-primary">contact the developers</a>.\n\n {0}',
 		server: 'Server error',
