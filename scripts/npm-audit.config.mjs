@@ -40,5 +40,10 @@ export default {
                           reason: 'Only minimatch 11 is fixed, and three dev-tooling dependents do not accept it yet: @trivago/prettier-plugin-sort-imports (^9), editorconfig under js-beautify/@vue/test-utils (~10.2.4) and filelist under workbox-build (^5). eslint and typescript-eslint already use 11. An override to 11 would break those three, whose minimatch API differs. Dev tooling only: the patterns it matches come from our own lint, format, test and build config, not from user input, so the denial of service is not reachable by an attacker.',
 			expires: '2027-03-01',
 		},
+		{
+			id: 'GHSA-c859-jr93-m5j4',
+			reason: 'Only minimatch 11.0.8 and later are fixed, and the same dev-tooling dependents as above do not accept 11 yet; there is no fixed 9.x or 10.x. The advisory is about minimatch.escape(), whose only caller here is editorconfig (under js-beautify/@vue/test-utils), which escapes the path of our own checkout. Dev tooling only, and not reachable by an attacker.',
+			expires: '2027-03-01',
+		},
 	],
 };

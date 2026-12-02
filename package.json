@@ -73,6 +73,9 @@
 		"xcode": {
 			"uuid": "^11.1.1"
 		},
+		"@capacitor/cli": {
+			"tar": "^8.0.5"
+		},
 		"glob": "^14.0.2"
 	},
 	"allowScripts": {
