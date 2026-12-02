@@ -104,6 +104,12 @@ in a debug build's console makes servers look unreachable; see [Offline](offline
 - **The back gesture.** Capacitor only handles it with its App plugin, which we don't use.
   `MainActivity` goes back in the WebView's history first (from the register page to the login
   page, say, or inside a hub), and only leaves the app when there is nothing left to go back to.
+- **Screenshots.** Release builds keep the app out of screenshots, screen recordings and screen
+  sharing, so the system and assistants that read the screen (Gemini, Circle to Search) never see
+  a chat. Android sets `FLAG_SECURE` in `MainActivity`, which also blanks the recents thumbnail.
+  iOS has no API for it, so `PubHubsBridgeViewController` puts the web view inside the canvas of a
+  secure text field, which iOS leaves out of captures. That relies on UIKit internals; if an iOS
+  release breaks it, screenshots work again. Debug builds allow screenshots.
 - **The logo** on the login and register pages goes to the login page, not to `PUBHUBS_URL`, which
   would leave the app.
 

@@ -1,6 +1,7 @@
 package nl.pubhubs.client;
 
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -18,6 +19,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ImageClipboardPlugin.class);
         registerPlugin(SystemBarColorPlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Release builds (Play and F-Droid) keep the app out of screenshots, screen recordings,
+        // casting and the recents thumbnail, so neither the system nor an assistant reading the
+        // screen (Gemini, Circle to Search) sees a chat. Debug builds allow them for development.
+        if (!BuildConfig.DEBUG) {
+            getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        }
 
         getBridge().setWebViewClient(new HubOriginWebViewClient(getBridge()));
 
