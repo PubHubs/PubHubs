@@ -134,6 +134,10 @@
             ANDROID_SDK_ROOT = "${androidSdk.androidsdk}/libexec/android-sdk";
             ANDROID_HOME = "${androidSdk.androidsdk}/libexec/android-sdk";
             JAVA_HOME = "${pkgs.openjdk21}";
+
+            # Stable handle on the hub Python env; .envrc symlinks it to
+            # .direnv/hub-python so editors can use a fixed interpreter path.
+            HUB_PYTHON_ENV = "${pythonEnv}";
           };
         }
       );
