@@ -17,6 +17,7 @@ _Sort as in this example list
 - [NEW] A user can add an about description that shows up in the user details sidebar.
 - [NEW] Expert information can now be viewed in the user details sidebar.
 - [NEW] Expert/Steward invitations can be sent and accepted from the userdetails sidebar.
+- [IMPROVED] Better errormessages for videocalls
 - [IMPROVED] Redesigned the edit user form on the manage users page.
 - [IMPROVED] It is now possible to navigate to a room or user from the manageroles page sidebar.
 - [IMPROVED] The app now says when a hub is too old for it, instead of opening a hub that only half works.
