@@ -1,0 +1,16 @@
+[
+	{
+		"relation": [
+			"delegate_permission/common.handle_all_urls"
+		],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "net.pubhubs.app",
+			"sha256_cert_fingerprints": [
+				"B0:A6:3D:20:DA:D5:30:60:A2:24:57:97:56:F2:E0:C4:DE:2C:3B:6A:08:91:99:6A:21:62:99:17:98:90:A3:A5",
+				"A7:C8:D0:8B:9D:E9:50:9F:7D:0F:77:89:43:6B:18:04:BB:44:68:85:28:16:A5:59:80:21:FD:04:30:95:A5:BD",
+				"90:26:B4:EE:46:7E:93:2A:42:89:F9:90:A5:AD:4A:5B:91:50:85:84:87:93:7A:96:0A:CF:80:DC:08:33:49:46"
+			]
+		}
+	}
+]

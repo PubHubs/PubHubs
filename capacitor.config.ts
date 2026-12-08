@@ -64,6 +64,10 @@ const config: CapacitorConfig = {
 		},
 	},
 	plugins: {
+		App: {
+			// MainActivity handles the back gesture.
+			disableBackButtonHandler: true,
+		},
 		StatusBar: {
 			overlaysWebView: false,
 			style: 'DEFAULT',
