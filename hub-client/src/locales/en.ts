@@ -1065,7 +1065,8 @@ const en = {
 		appear_as: "You'll appear as",
 		chat: 'Chat',
 		connect_failed_body: 'Something went wrong while connecting. Please try again.',
-		connect_failed_media_body: 'The video connection could not be set up. Please try again later, or try another network.',
+		connect_failed_media_body:
+			'The video connection could not be set up. This is often caused by a VPN, a firewall, or a privacy or ad-blocking browser extension. Turn it off for this site, or try another network.',
 		connect_failed_title: 'Could not join the videocall',
 		connecting: 'Connecting…',
 		decryption_pending: 'Securing connection…',
