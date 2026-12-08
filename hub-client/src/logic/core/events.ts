@@ -1,16 +1,13 @@
 // Packages
-import { EventType, type MatrixClient, type MatrixEvent, MsgType, type RoomMember } from 'matrix-js-sdk';
+import { EventType, type MatrixEvent, MsgType } from 'matrix-js-sdk';
 
 import { EventTimeLineHandler } from '@hub-client/logic/core/eventTimeLineHandler';
-// Logic
-import { createLogger } from '@hub-client/logic/logging/Logger';
 
 import { MatrixEventType } from '@hub-client/models/constants';
 // Models
 import { type TEvent } from '@hub-client/models/events/TEvent';
 
 // Stores
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
 
 enum PubHubsStateEventType {
@@ -62,8 +59,6 @@ enum PubHubsInvisibleMsgType {
 	VotingWidgetModify = 'pubhubs.voting_widget.modify',
 }
 
-const logger = createLogger('Events');
-
 class Events {
 	//private readonly client: MatrixClient;
 	private readonly eventTimeLineHandler = new EventTimeLineHandler();
@@ -98,55 +93,6 @@ class Events {
 				rooms.addProfileNotice(roomId, event.getContent().body);
 			}
 		}
-
-		// if (!toStartOfTimeline) {
-		// 	if (event.event.type !== EventType.RoomMessage) return;
-		// 	const rooms = useRooms();
-		// 	rooms.onModRoomMessage(event);
-		// }
-	}
-
-	eventRoomMemberMembership(client: MatrixClient) {
-		return function eventRoomMemberMembershipInner(event: MatrixEvent, member: RoomMember) {
-			const me = client.getUserId();
-			// console.debug('RoomMember.membership', member.membership, member.userId, me, event.getRoomId());
-			if (me === member.userId) {
-				const rooms = useRooms();
-				if (member.membership === 'leave') {
-					const roomId = event.getRoomId();
-
-					if (roomId !== undefined && rooms.rooms[roomId]) {
-						rooms.rooms[roomId].setHidden(true);
-					}
-				} else if (member.membership === 'invite') {
-					const pubhubs = usePubhubsStore();
-					pubhubs
-						.joinRoom(member.roomId)
-						.catch((e) => logger.debug(e.toString()))
-						//This sometimes gives an error when the room cannot be found, maybe it's an old experiment or
-						// deleted. Reflects the state, so we just show some debug info.
-						.then(function () {
-							logger.debug('joined DM');
-						});
-				}
-				// This case is needed to force the rooms store to update in the miniclient when a user joins a room.
-				// Otherwise no notifications would be sent for rooms that are newly joined (only after a refresh the notificiations would be sent).
-				// Once the microclients are implemented (see #1128), this case is probably unnecessary.
-				else if (member.membership === 'join') {
-					const roomId = event.getRoomId();
-					if (roomId !== undefined && rooms.rooms[roomId]) {
-						if (event.sender?.userId !== me) {
-							rooms.rooms[roomId].setHidden(false);
-						} else {
-							rooms.rooms[roomId].setHidden(false);
-						}
-					} else {
-						const pubhubs = usePubhubsStore();
-						pubhubs.updateRooms();
-					}
-				}
-			}
-		};
 	}
 }
 

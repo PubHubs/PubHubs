@@ -104,10 +104,7 @@
 	);
 
 	async function handleRoomMentionClick(roomId: string, segmentId: string) {
-		const userId = userStore.userId;
-		if (!userId) return;
-
-		const userIsMember = await pubhubs.isUserRoomMember(userId, roomId);
+		const userIsMember = roomsStore.isJoinedRoom(roomId);
 
 		if (userIsMember) {
 			// Already a member - just navigate
