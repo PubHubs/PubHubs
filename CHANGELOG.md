@@ -18,6 +18,8 @@ _Sort as in this example list
 - [NEW] A user can add an about description that shows up in the user details sidebar.
 - [NEW] Expert information can now be viewed in the user details sidebar.
 - [NEW] Expert/Steward invitations can be sent and accepted from the userdetails sidebar.
+- [NEW] The app can open links to https://app.pubhubs.net.
+- [BUG] Fixed that hub and room links copied in the app did not work outside the app.
 - [IMPROVED] Better errormessages for videocalls
 - [IMPROVED] Redesigned the edit user form on the manage users page.
 - [IMPROVED] It is now possible to navigate to a room or user from the manageroles page sidebar.

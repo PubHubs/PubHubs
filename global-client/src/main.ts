@@ -7,6 +7,7 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 import '@hub-client/assets/tailwind.css';
 
 // Logic
+import { applyLaunchLink } from '@global-client/logic/appLinks';
 import { installNavigationGuard } from '@global-client/logic/core/navigationGuards';
 import { routes } from '@global-client/logic/core/routes';
 
@@ -19,6 +20,8 @@ import { setUpi18n } from '@hub-client/i18n';
 
 // Set up internationalization
 const i18n = setUpi18n();
+
+await applyLaunchLink();
 
 // Set up router
 const router = createRouter({

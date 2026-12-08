@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Both provisioning profiles ("PubHubs - development", "PubHubs app-store") have push and
+	     associated domains. Keep both keys: without one, push or the links stop working on iOS.
+	     scripts/ios-applinks-test.sh checks this. -->
+
+	<!-- APNs sandbox, for Xcode debug builds. Exporting for TestFlight or the
+	     App Store sets "production" from the distribution profile. -->
+	<key>aps-environment</key>
+	<string>development</string>
+
+	<!-- Opens links to the web app in this app, see docs/app/README.md. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:app.pubhubs.net</string>
+	</array>
+</dict>
+</plist>

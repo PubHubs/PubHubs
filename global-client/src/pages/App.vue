@@ -71,6 +71,7 @@
 	import useRootScroll from '@global-client/composables/useRootScroll';
 
 	// Logic
+	import { initAppLinks } from '@global-client/logic/appLinks';
 	import { phc_api } from '@global-client/logic/core/api';
 	import { setSystemBarColorNatively } from '@global-client/logic/nativeSystemBars';
 
@@ -165,6 +166,7 @@
 
 		messagebox.init(MessageBoxType.Parent);
 
+		void initAppLinks(router);
 		addHubs();
 		watchPHCReachability();
 

@@ -49,6 +49,7 @@
 
 	onUnmounted(() => {
 		currentRun++;
+		frameHubId = '';
 		hubs.changeHub({
 			name: '',
 			roomId: '',
@@ -63,6 +64,8 @@
 	});
 
 	const hubUrl = ref('');
+	// The hub the iframe was opened for (hubUrl), once entering it worked.
+	let frameHubId = '';
 
 	async function onRouteChange() {
 		const runId = ++currentRun;
@@ -96,12 +99,21 @@
 			router.push({ name: 'hubs-overview' });
 			return;
 		}
+		// The iframe already shows this hub (another of its rooms, from a link say): only move to the
+		// room. Entering the hub again would rebuild hubUrl, which can come out different (the stored
+		// token instead of the new one), and reload the hub client: that misses the room change and,
+		// since the hub stays the same, gets no new handshake, leaving it empty.
+		if (hubId === frameHubId && hubs.currentHubId === hubId) {
+			await hubs.changeHub(params);
+			return;
+		}
 		if (!hubs.hubExists(hubId)) {
 			await hubs.changeHub({ id: '', roomId: '' });
 			if (superseded()) return;
 		}
 		const authenticated = await handleHubAuth(hubId, superseded);
 		if (!authenticated || superseded()) return;
+		frameHubId = hubId;
 		await hubs.changeHub(params);
 		if (superseded()) return;
 		settings.setLastVisitedHub(hubId);

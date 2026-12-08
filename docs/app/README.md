@@ -101,8 +101,8 @@ in a debug build's console makes servers look unreachable; see [Offline](offline
   plugin, which colours the decor view with the app's `--surface-background`. Before Android 15
   the plugin sets the window's bar colours instead. The bars follow the app's theme, including the
   system setting.
-- **The back gesture.** Capacitor only handles it with its App plugin, which we don't use.
-  `MainActivity` goes back in the WebView's history first (from the register page to the login
+- **The back gesture.** Capacitor only handles it with its App plugin, whose handling we switch off
+  (`disableBackButtonHandler` in `capacitor.config.ts`). `MainActivity` goes back in the WebView's history first (from the register page to the login
   page, say, or inside a hub), and only leaves the app when there is nothing left to go back to.
 - **Screenshots.** Release builds keep the app out of screenshots, screen recordings and screen
   sharing, so the system and assistants that read the screen (Gemini, Circle to Search) never see
@@ -110,6 +110,21 @@ in a debug build's console makes servers look unreachable; see [Offline](offline
   iOS has no API for it, so `PubHubsBridgeViewController` puts the web view inside the canvas of a
   secure text field, which iOS leaves out of captures. That relies on UIKit internals; if an iOS
   release breaks it, screenshots work again. Debug builds allow screenshots.
+- **Links to `https://app.pubhubs.net`** open in the app. The App plugin hands the link to
+  `global-client/src/logic/appLinks.ts`, which opens the page in its fragment (`#/hub/...`).
+  The OS only does this when the site vouches for the app:
+  - Android (the `VIEW` intent filter in `AndroidManifest.xml`) reads
+    `/.well-known/assetlinks.json`, which needs the fingerprints of the keys the app is signed with
+    (see [Play Store](#play-store)). Without it, the user has to switch the links on in Android's
+    settings for the app.
+  - iOS (`App.entitlements`) reads `/.well-known/apple-app-site-association`, which is in
+    `global-client/public/`. The provisioning profiles need the Associated Domains capability.
+    iOS would open a link tapped in the app itself in Safari, so `AppLinksPlugin` keeps those.
+    `App.entitlements` also has `aps-environment` (push); both profiles have both capabilities,
+    and both keys must stay. `npm run test:ios:applinks` checks the entitlements, the installed
+    profiles and the AASA (and with `--simulator`, opens a link); `--device` lists the manual steps.
+
+  Neither opens the app for an address typed in the browser, or a link followed on the site itself.
 - **The logo** on the login and register pages goes to the login page, not to `PUBHUBS_URL`, which
   would leave the app.
 
@@ -193,8 +208,9 @@ the app from our source.
   testing track, with version code 1.
 - Installs from Play, F-Droid and GitHub have different signatures (Google's key, F-Droid's key, our
   upload key), so users can't move from one to another without reinstalling. Android app links
-  (`assetlinks.json`) need the fingerprints of Google's app signing key (in Play Console under App
-  integrity) and of F-Droid's key, not the upload key.
+  (`global-client/public/.well-known/assetlinks.json`) need the fingerprint of each. The
+  upload key (GitHub's APK) and Google's post-quantum and classical app signing keys (in Play
+  Console under Play app signing) are in there; F-Droid's key still has to be added.
 
 ### App Store (iOS)
 

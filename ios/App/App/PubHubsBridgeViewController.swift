@@ -81,6 +81,26 @@ class PubHubsBridgeViewController: CAPBridgeViewController {
             ShellOnlyMessageHandler(forwardingTo: capacitorHandler, scheme: Self.shellScheme, host: Self.shellHost),
             name: "bridge"
         )
+        bridge?.registerPluginInstance(AppLinksPlugin())
+    }
+}
+
+/// Keeps links to the web app that are tapped inside the app in the app. Capacitor would hand them to
+/// the system, and iOS opens an app's own universal links in Safari when the app itself asks for it.
+/// Delivers them to JS the way a link from another app arrives (global-client/src/logic/appLinks.ts).
+@objc(AppLinksPlugin)
+private final class AppLinksPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "AppLinksPlugin"
+    let jsName = "AppLinks"
+    let pluginMethods: [CAPPluginMethod] = []
+
+    override func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
+        // A page that a hub loads into a frame of its own isn't a link the user follows.
+        if let frame = navigationAction.targetFrame, !frame.isMainFrame { return nil }
+        guard let url = navigationAction.request.url,
+              url.scheme == "https", url.host == "app.pubhubs.net" else { return nil }
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url)
+        return true
     }
 }
 

@@ -1,0 +1,10 @@
+{
+	"applinks": {
+		"details": [
+			{
+				"appIDs": ["T5VXGLDWLZ.net.pubhubs.app"],
+				"components": [{ "/": "*" }]
+			}
+		]
+	}
+}

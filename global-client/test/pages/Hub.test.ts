@@ -17,6 +17,7 @@ import Hub from '@global-client/pages/Hub.vue';
 // Stores
 import { useGlobal } from '@global-client/stores/global';
 import { useHubs } from '@global-client/stores/hubs';
+import { useMSS } from '@global-client/stores/mss';
 
 import { useSettings } from '@hub-client/stores/settings';
 
@@ -82,6 +83,30 @@ describe('Hub.vue', () => {
 
 		expect(global.getHubData).toHaveBeenCalledTimes(1);
 		expect(hubs.changeHub).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'TestHub1', roomId: 'someRoomId' }));
+	});
+
+	test('moving to another room of the hub it shows only changes the room, without reloading the hub client', async () => {
+		// Logged in without a token for this hub, so the hub login runs and the iframe gets a new token.
+		global.loggedIn = true;
+		vi.spyOn(HubModel.prototype, 'enterStartEP').mockResolvedValue({ state: 'state' } as never);
+		vi.spyOn(useMSS(), 'obtainHhpp').mockResolvedValue('hhpp');
+		vi.spyOn(HubModel.prototype, 'enterCompleteEP').mockResolvedValue({ access_token: 'new-token', mxid: '@user:hub' } as never);
+		vi.mocked(hubs.changeHub).mockImplementation(async (params) => {
+			hubs.currentHubId = hubs.hubId(params.name as string) ?? '';
+		});
+		const { router, wrapper } = await mountHub('/hub/TestHub0');
+		const src = wrapper.find('iframe').attributes('src');
+		expect(src).toContain('newToken=true');
+
+		// The hub client hands its token to the global client, so entering the hub again would use it.
+		vi.spyOn(global, 'getAuthInfo').mockReturnValue({ token: 'new-token', userId: '@user:hub' });
+		// As a link to another room of this hub does (logic/appLinks.ts).
+		await router.push({ ...router.resolve('/hub/TestHub0/!room:hub'), force: true });
+		await flushPromises();
+
+		expect(wrapper.find('iframe').attributes('src')).toBe(src);
+		expect(HubModel.prototype.enterStartEP).toHaveBeenCalledTimes(1);
+		expect(hubs.changeHub).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'TestHub0', roomId: '!room:hub' }));
 	});
 
 	test('leaving for a page without a hub goes there, not to the hubs overview', async () => {

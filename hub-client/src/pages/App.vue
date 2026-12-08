@@ -29,7 +29,14 @@
 	import { ConditionKind, type IPushRule, PushRuleActionName, PushRuleKind } from 'matrix-js-sdk';
 	import { computed, onMounted, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
-	import { type NavigationFailure, type RouteParamValue, type RouteRecordNameGeneric, isNavigationFailure, useRouter } from 'vue-router';
+	import {
+		type NavigationFailure,
+		NavigationFailureType,
+		type RouteParamValue,
+		type RouteRecordNameGeneric,
+		isNavigationFailure,
+		useRouter,
+	} from 'vue-router';
 
 	import ContextMenu from '@hub-client/components/elements/ContextMenu.vue';
 	// Components
@@ -39,6 +46,7 @@
 	// Composables
 	import { useUnreadAggregate } from '@hub-client/composables/unreadAggregate.composable';
 	import { useBackNavigation } from '@hub-client/composables/useBackNavigation';
+	import useGlobalScroll from '@hub-client/composables/useGlobalScroll';
 	import { useSidebar } from '@hub-client/composables/useSidebar';
 	import { useSwipeBack } from '@hub-client/composables/useSwipeBack';
 
@@ -86,6 +94,7 @@
 	// Handling the swipe in both places at once would have the two race over the same gesture.
 	const { canGoBack, back } = useBackNavigation();
 	const sidebar = useSidebar();
+	const { scrollToEnd } = useGlobalScroll();
 	useSwipeBack(back, () => isMobile.value === true && canGoBack.value);
 
 	// A sidebar belongs to the page that opened it. Pages that open one do not all close it again on
@@ -280,6 +289,10 @@
 		// If content is a roomId then it has a format that starts with !.
 		if (content.startsWith('!')) {
 			navigationResult = await router.push({ name: 'room', params: { id: content } });
+			// Already in that room.
+			if (isNavigationFailure(navigationResult, NavigationFailureType.duplicated)) navigationResult = undefined;
+			// On mobile the menu can be in view instead.
+			if (!navigationResult) scrollToEnd();
 		} else {
 			navigationResult = await router.push({ name: content as RouteRecordNameGeneric });
 		}

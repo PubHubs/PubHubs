@@ -34,8 +34,8 @@ public class MainActivity extends BridgeActivity {
         // WebView's own scroll bar natively, which only this switches off.
         getBridge().getWebView().setHorizontalScrollBarEnabled(false);
 
-        // Capacitor only handles the system back gesture with its App plugin, which we don't use, so it
-        // would always leave the app. Go back in the WebView's history first (from the register page to
+        // Capacitor only handles the system back gesture with its App plugin, whose handling we switch off
+        // (capacitor.config.ts), so it would always leave the app. Go back in the WebView's history first (from the register page to
         // the login page, say), and only leave the app when there is nothing left to go back to.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
