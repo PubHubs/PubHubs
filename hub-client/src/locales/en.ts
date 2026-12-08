@@ -70,6 +70,7 @@ const en = {
 		file_share: 'This file could not be shared in the conversation. Please try again.',
 		no_valid_attribute: 'A secured room needs to have valid attributes',
 		cant_find_room: 'This room is not available at the moment',
+		no_room_access: 'You do not have access to this room',
 		admin_error: 'You are not an admin!',
 		no_room_error: 'User {0} has not joined any room in the hub.',
 		// Reached on login when the PubHubs card feature is off, so what was disclosed is an email
@@ -400,7 +401,6 @@ const en = {
 		leave_only_admin: 'Warning: You are the creator & only member of the room. If you leave, theroom will be deleted.',
 		group_limit: 'You cannot add more users to the group',
 		leave_dm_sure: 'Do you really want to leave this conversation? You will lose access to the message history.',
-		try_again: 'Cannot join room. Please try again.',
 		new_message: 'Message',
 		members: 'members',
 		member: 'member',

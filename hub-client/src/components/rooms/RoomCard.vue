@@ -5,7 +5,7 @@
 	>
 		<div class="flex items-center gap-100">
 			<Icon
-				v-if="isSecured"
+				v-if="isSecuredRoom()"
 				type="shield"
 			/>
 			<Icon
@@ -42,7 +42,7 @@
 
 			<div class="shrink-0">
 				<Button
-					v-if="memberOfRoom"
+					v-if="isMember"
 					:title="t('rooms.already_joined')"
 					class="w-full whitespace-nowrap @sm:w-fit"
 					@click="enterRoom"
@@ -93,115 +93,55 @@
 	import RoomLoginDialog from '@hub-client/components/ui/RoomLoginDialog.vue';
 
 	import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
+	import { type TPublicRoom } from '@hub-client/models/rooms/TPublicRoom';
 
 	// Stores
-	import { useDialog } from '@hub-client/stores/dialog';
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useRooms } from '@hub-client/stores/rooms';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
-	import { useUser } from '@hub-client/stores/user';
 
 	// Setup
-	const props = defineProps({
-		room: {
-			type: Object,
-			required: true,
+	const props = withDefaults(
+		defineProps<{
+			isSecured?: boolean;
+			room: TPublicRoom & { num_joined_members?: number }; // missing from TPublicRoom
+			timestamp?: Date;
+		}>(),
+		{
+			isSecured: false,
+			timestamp: undefined,
 		},
-		isSecured: {
-			type: Boolean,
-			default: false,
-		},
-		isForum: {
-			type: Boolean,
-			default: false,
-		},
-		memberOfRoom: {
-			type: Boolean,
-			default: false,
-		},
-		timestamp: {
-			type: Date,
-			default: undefined,
-		},
-	});
+	);
 
 	const { t } = useI18n();
 	const router = useRouter();
-	const user = useUser();
-	const dialog = useDialog();
 	const pubhubsStore = usePubhubsStore();
 	const roomsStore = useRooms();
-	const panelOpen = ref(false);
-	const dialogOpen = ref<string | null>(null);
+
+	const isMember = computed(() => roomsStore.isJoinedRoom(props.room.room_id));
 
 	// Compute member count string
 	const memberCount = computed(() => {
-		const count = props.isSecured ? props.room.num_joined_members - 1 : props.room.num_joined_members;
+		const joined = props.room.num_joined_members ?? 0;
+		const count = props.isSecured ? joined - 1 : joined;
 		const label = count === 1 ? t('rooms.member') : t('rooms.members');
 		return `${count} ${label}`;
 	});
 
-	// Handle room join
-	const joinRoom = async () => {
-		if (!props.room?.room_id) return;
+	const dialogOpen = ref<string | null>(null);
 
+	const joinRoom = async () => {
 		const result = await pubhubsStore.joinRoom(props.room.room_id);
 		if (result === -1) return;
-
-		// Wait for room membership with timeout
-		const maxRetries = 10;
-		const retryDelay = 500;
-
-		for (let attempt = 0; attempt < maxRetries; attempt++) {
-			const hasJoined = await pubhubsStore.isUserRoomMember(user.user.userId, props.room.room_id);
-			if (hasJoined) break;
-
-			if (attempt === maxRetries - 1) {
-				dialog.confirm(t('rooms.try_again'));
-			}
-
-			await new Promise((resolve) => setTimeout(resolve, retryDelay));
-		}
-
-		// Check if room exists in store with timeout
-		for (let attempt = 0; attempt < maxRetries; attempt++) {
-			if (roomsStore.roomExists(props.room.room_id)) {
-				router.push({ name: 'room', params: { id: props.room.room_id } });
-				return;
-			}
-
-			// Check if we've exceeded the timeout
-			if (attempt === maxRetries - 1) {
-				dialog.confirm(t('rooms.try_again'));
-			}
-
-			await new Promise((resolve) => setTimeout(resolve, retryDelay));
-		}
+		router.push({ name: 'room', params: { id: props.room.room_id } });
 	};
 
-	const enterRoom = async () => {
-		const maxRetries = 10;
-		const retryDelay = 500;
-
-		// Check if room exists in store with timeout
-		for (let attempt = 0; attempt < maxRetries; attempt++) {
-			if (roomsStore.roomExists(props.room.room_id)) {
-				router.push({ name: 'room', params: { id: props.room.room_id } });
-				return;
-			}
-
-			// Check if we've exceeded the timeout
-			if (attempt === maxRetries - 1) {
-				dialog.confirm(t('rooms.try_again'));
-			}
-
-			await new Promise((resolve) => setTimeout(resolve, retryDelay));
-		}
+	const enterRoom = () => {
+		router.push({ name: 'room', params: { id: props.room.room_id } });
 	};
 
 	const joinSecureRoom = () => {
 		dialogOpen.value = props.room.room_id;
-		panelOpen.value = true;
 	};
 
 	const isForumRoom = () => {
@@ -209,5 +149,8 @@
 		if (!settings.isFeatureEnabled(FeatureFlag.forumRooms)) return false;
 		const isForum = roomsStore.getPublicRoom(props.room.room_id)?.room_type === RoomType.PH_FORUM_ROOM;
 		return isForum;
+	};
+	const isSecuredRoom = () => {
+		return roomsStore.publicRoomIsSecure(props.room.room_id);
 	};
 </script>

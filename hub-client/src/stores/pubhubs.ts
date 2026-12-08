@@ -77,7 +77,6 @@ import { useUser } from '@hub-client/stores/user';
 const logger = createLogger('PubHubs');
 // In-flight promises, kept outside of state to avoid being wrapped in Vue's reactive proxy, not accessible outside this module
 const publicRoomsLoading: { current: Promise<TPublicRoom[]> | null } = { current: null };
-const updateRoomsPerforming: { current: Promise<void> | null } = { current: null };
 
 const usePubhubsStore = defineStore('pubhubs', {
 	state: () => ({
@@ -188,48 +187,6 @@ const usePubhubsStore = defineStore('pubhubs', {
 				(state) => (state === 'offline' ? connection.off() : connection.on()),
 				{ immediate: true },
 			);
-		},
-
-		async updateRooms() {
-			return ensureSingleExecution(updateRoomsPerforming, () => this.performUpdateRooms());
-		},
-
-		/**
-		 * Actual performing of updateRooms
-		 * This method will check with the homeserver for changes in joined rooms and update the local situation to reflect that.
-		 */
-		async performUpdateRooms() {
-			const rooms = useRooms();
-
-			const allPublicRooms = await this.getPublicRoomsSafe(); // all public rooms, including their names
-			const joinedRooms = (await this.client.getJoinedRooms()).joined_rooms; // all joined rooms of the user
-			const knownRooms = this.client.getRooms(); // get all the rooms of the matrix js SDK client
-
-			// update the rooms in the store with the known rooms
-			if (knownRooms?.length > 0) {
-				rooms.updateRoomsWithMatrixRooms(knownRooms.filter((room: MatrixRoom) => joinedRooms.includes(room.roomId)));
-			}
-
-			// Make sure the matrix js SDK client is aware of all the rooms the user has joined
-			// knownrooms possibly does not have all rooms, so rejoin every room in joinedRooms that is not in knownrooms
-			// this actually does nothing when already joined, but it will return the room to be stored
-
-			for (const room_id of joinedRooms) {
-				if (!knownRooms.some((kr: MatrixRoom) => kr.roomId === room_id)) {
-					const roomName = allPublicRooms.find((r: TPublicRoom) => r.room_id === room_id)?.name ?? undefined;
-
-					// join again and then store the room in the client store
-					// and when the name is known in the rooms store
-					this.client.joinRoom(room_id).then((room) => {
-						this.client.store.storeRoom(room);
-						if (roomName) {
-							rooms.updateRoomsWithMatrixRoom(room, roomName);
-						}
-					});
-				}
-			}
-
-			rooms.fetchPublicRooms();
 		},
 
 		/**
@@ -449,6 +406,10 @@ const usePubhubsStore = defineStore('pubhubs', {
 					const isBanned = err.errcode === 'M_BAD_STATE' && err.httpStatus === 403;
 					if (isBanned) {
 						router.push({ name: 'error-page', query: { errorKey: 'moderation.red_card_info' } });
+					} else if (err.errcode === 'M_NOT_FOUND' || err.httpStatus === 404) {
+						router.push({ name: 'error-page', query: { errorKey: 'errors.cant_find_room' } });
+					} else if (err.errcode === 'M_FORBIDDEN') {
+						router.push({ name: 'error-page', query: { errorKey: 'errors.no_room_access' } });
 					} else {
 						logger.error('MatrixError:', err);
 						router.push({ name: 'error-page' });
@@ -1607,7 +1568,9 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 */
 		findAdminContactRoom(): Room | undefined {
 			const rooms = useRooms();
-			return rooms.fetchRoomArrayByType(RoomType.PH_MESSAGE_ADMIN_CONTACT).pop();
+			const entry = rooms.joinedRoomListByType(RoomType.PH_MESSAGE_ADMIN_CONTACT).pop();
+			if (!entry || !rooms.ensureRoomFromSdk(entry.roomId)) return undefined;
+			return rooms.rooms[entry.roomId];
 		},
 
 		/**
@@ -1654,7 +1617,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 */
 		isAdminRoomReady(): boolean {
 			const rooms = useRooms();
-			return rooms.fetchRoomArrayByType(RoomType.PH_MESSAGE_ADMIN_CONTACT).length !== 0;
+			return rooms.joinedRoomListByType(RoomType.PH_MESSAGE_ADMIN_CONTACT).length !== 0;
 		},
 		/*
 		 * Get Admin Room Id

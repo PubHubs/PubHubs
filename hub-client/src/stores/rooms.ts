@@ -104,6 +104,16 @@ function privateRoomsIn(list: RoomListRoom[]): RoomListRoom[] {
 	});
 }
 
+/**
+ * Whether the user is still joined to a roomList entry; the SDK room's membership wins, as entries are never removed on leave.
+ * @param entry
+ */
+function isJoinedRoomListEntry(entry: RoomListRoom | undefined): boolean {
+	if (!entry || entry.isHidden) return false;
+	const matrixRoom = usePubhubsStore().client?.getRoom(entry.roomId);
+	return !matrixRoom || matrixRoom.getMyMembership() === 'join';
+}
+
 function validSecuredRoomAttributes(room: TSecuredRoom): boolean {
 	if (!room.accepted) {
 		return false;
@@ -146,13 +156,6 @@ const useRooms = defineStore('rooms', {
 			return state.initialRoomsLoaded;
 		},
 
-		roomsArray(state): Array<Room> {
-			const values = Object.values(state.rooms);
-			// check if the room has an Id and if the Id is different from the name (because then the Id would be displayed and the room unreachable)
-			const rooms = values.filter((room) => room.roomId !== undefined && room.roomId !== room.name);
-			return rooms;
-		},
-
 		/** Private rooms (DMs, group DMs, admin/steward contact) from the room list. */
 		loadedPrivateRooms(): RoomListRoom[] {
 			return privateRoomsIn(this.roomList);
@@ -190,10 +193,6 @@ const useRooms = defineStore('rooms', {
 
 		menuPrivateRooms(): RoomListRoom[] {
 			return privateRoomsIn(this.menuRoomList);
-		},
-
-		hasRooms(): boolean {
-			return this.roomsArray?.length > 0;
 		},
 
 		roomExists: (state) => {
@@ -544,20 +543,18 @@ const useRooms = defineStore('rooms', {
 			return this.rooms[roomId] !== undefined;
 		},
 
+		/**
+		 * Whether the user is joined to the room, answered locally.
+		 * @param roomId
+		 */
+		isJoinedRoom(roomId: string): boolean {
+			return isJoinedRoomListEntry(this.roomList.find((r) => r.roomId === roomId));
+		},
+
 		// add one room to the store upon initializing PubHubs
 		initRoomsWithMatrixRoom(matrixRoom: MatrixRoom, roomName: string | undefined, roomType: string, stateEvents: IStateEvent[]) {
 			if (!this.rooms[matrixRoom.roomId]) {
 				this.rooms[matrixRoom.roomId] = new Room(matrixRoom, roomType, stateEvents);
-				if (roomName) {
-					this.rooms[matrixRoom.roomId].name = roomName;
-				}
-			}
-		},
-
-		// add one room to the store
-		updateRoomsWithMatrixRoom(matrixRoom: MatrixRoom, roomName: string | undefined) {
-			if (!this.rooms[matrixRoom.roomId]) {
-				this.rooms[matrixRoom.roomId] = new Room(matrixRoom);
 				if (roomName) {
 					this.rooms[matrixRoom.roomId].name = roomName;
 				}
@@ -572,28 +569,6 @@ const useRooms = defineStore('rooms', {
 			delete this.rooms[roomId];
 			this.roomList = this.roomList.filter((room) => room.roomId !== roomId);
 			this.scheduleStoreRoomList();
-		},
-
-		// replace the current rooms in the store with the new ones
-		updateRoomsWithMatrixRooms(matrixRoomArray: MatrixRoom[]) {
-			// Remove every room that is in this.rooms, but not in matrixRoomArray
-			const matrixRoomIds = new Set(matrixRoomArray.map((room) => room.roomId));
-			const filteredRooms: { [index: string]: Room } = {};
-			for (const key in this.rooms) {
-				const room = this.rooms[key];
-				if (matrixRoomIds.has(room.roomId)) {
-					filteredRooms[key] = room;
-				}
-			}
-			this.rooms = filteredRooms;
-
-			// then add the new rooms from matrixRoomArray
-			matrixRoomArray.forEach((matrixRoom) => {
-				// Check if room already exists else add room
-				if (!this.rooms[matrixRoom.roomId]) {
-					this.rooms[matrixRoom.roomId] = new Room(matrixRoom);
-				}
-			});
 		},
 
 		/**
@@ -613,32 +588,12 @@ const useRooms = defineStore('rooms', {
 			}
 		},
 
-		// Filter rooms based on type defined. Synapse public rooms doesn't have a type so they are undefined.
-		// Useful to filter based on custom room types.
-		fetchRoomArrayByType(type: string | undefined): Array<Room> {
-			const user = useUser();
-			// TODO sorting should be done during adding of room so the roomsArray always is sorted!
-			const rooms = [...this.roomsArray].sort((a, b) => a.name.localeCompare(b.name));
-			// visibility is based on a prefix on room names when the room is joined or left.
-			if (type === RoomType.PH_MESSAGES_DM) {
-				return rooms.filter((room) => room.getType() === type).filter((room) => isVisiblePrivateRoom(room.name, user.user.userId));
-			}
-			return rooms.filter((room) => room.getType() === type);
-		},
-
 		/**
-		 * Filter rooms based on accessibility: Public, Secured or Directmessages
-		 * @param types Array of RoomTypes to fetch
-		 * @returns
+		 * All joined roomList entries of the given type; use ensureRoomFromSdk to get a Room.
+		 * @param type
 		 */
-		fetchRoomArrayByAccessibility(types: RoomType[]): Array<Room> {
-			const user = useUser();
-			// TODO sorting should be done during adding of room so the roomsArray always is sorted!
-			const rooms = [...this.roomsArray].sort((a, b) => a.name.localeCompare(b.name));
-			const hiddenNameRoomTypes = [RoomType.PH_MESSAGES_DM, RoomType.PH_MESSAGES_GROUP];
-			let result = rooms.filter((room) => !room.isHidden() && room.getType() !== undefined && types.includes(room.getType() as RoomType));
-			result = result.filter((room) => !hiddenNameRoomTypes.includes(room.getType() as RoomType) || isVisiblePrivateRoom(room.name, user.user.userId));
-			return result;
+		joinedRoomListByType(type: RoomType): RoomListRoom[] {
+			return this.roomList.filter((entry) => entry.roomType === type && isJoinedRoomListEntry(entry));
 		},
 
 		/**
@@ -651,13 +606,6 @@ const useRooms = defineStore('rooms', {
 			let result = this.roomList.filter((room) => room.isHidden === false && room.roomType !== undefined && types.includes(room.roomType as RoomType));
 			result = result.filter((room) => !hiddenNameRoomTypes.includes(room.roomType as RoomType) || isVisiblePrivateRoom(room.name, user.user.userId));
 			return result;
-		},
-
-		memberOfPublicRoom(roomId: string): boolean {
-			const publicRoom = this.publicRooms.find((room: TPublicRoom) => room.room_id === roomId);
-			if (!publicRoom) return false;
-			const foundIndex = this.roomsArray.findIndex((room) => room.roomId === publicRoom?.room_id);
-			return foundIndex >= 0;
 		},
 
 		publicRoomIsSecure(roomId: string): boolean {
@@ -851,13 +799,10 @@ const useRooms = defineStore('rooms', {
 		},
 		// Steward room logic //
 
-		stewardRooms(): Array<Room> {
-			const rooms = useRooms();
-			return rooms.fetchRoomArrayByType(RoomType.PH_MESSAGE_STEWARD_CONTACT);
-		},
-
 		currentStewardRoom(roomId: string): Room | undefined {
-			return this.stewardRooms().filter((room) => room.name.split(',')[0] === roomId)[0];
+			const entry = this.joinedRoomListByType(RoomType.PH_MESSAGE_STEWARD_CONTACT).find((room) => room.name?.split(',')[0] === roomId);
+			if (!entry || !this.ensureRoomFromSdk(entry.roomId)) return undefined;
+			return this.rooms[entry.roomId];
 		},
 
 		/**

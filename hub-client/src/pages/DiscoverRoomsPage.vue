@@ -66,8 +66,6 @@
 						<RoomCard
 							v-for="room in filteredRooms"
 							:key="room.room_id"
-							:is-secured="rooms.publicRoomIsSecure(room.room_id)"
-							:member-of-room="rooms.memberOfPublicRoom(room.room_id)"
 							:room="room"
 							:timestamp="roomTimestamps[room.room_id]"
 						/>
@@ -199,7 +197,9 @@
 
 	async function loadRooms(force: boolean = false) {
 		roomsLoaded.value = false;
-		loadFailed.value = !(await rooms.fetchPublicRooms(force));
+		// Wait for the first sync, otherwise cards offer to join rooms the user is already in
+		const [fetched] = await Promise.all([rooms.fetchPublicRooms(force), rooms.waitForInitialRoomsLoaded()]);
+		loadFailed.value = !fetched;
 
 		// for quicker searching: add tolower name and topic
 		visiblePublicRooms.value = rooms.visiblePublicRooms.map((room) => ({

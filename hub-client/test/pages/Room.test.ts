@@ -19,7 +19,7 @@ import { useUser } from '@hub-client/stores/user';
 import { setUpi18n } from '@hub-client/i18n';
 
 describe('Room.vue Test', () => {
-	test('room cannot be found redirects to error page', async () => {
+	test('failed join of an unknown room leaves the error page to joinRoom', async () => {
 		const router = createRouter({
 			history: createWebHistory(),
 			routes: routes,
@@ -48,17 +48,17 @@ describe('Room.vue Test', () => {
 		// Mark initial rooms as loaded so waitForInitialRoomsLoaded() resolves
 		rooms.initialRoomsLoaded = true;
 
-		// The SDK doesn't have the room, so the synchronous fast-path is skipped and the join flow runs
+		// Not in the SDK and not a member
 		pubhubs.client.getRoom = vi.fn().mockReturnValue(undefined);
 
-		// User is not a member of the room
+		// Not a member on the server either
 		pubhubs.isUserRoomMember = vi.fn().mockResolvedValue(false);
 
 		// Room is not a secured room
 		rooms.publicRoomIsSecure = vi.fn().mockReturnValue(false);
 
-		// joinRoom throws because room doesn't exist
-		pubhubs.joinRoom = vi.fn().mockRejectedValue(new Error('Room not found'));
+		// joinRoom fails (and navigates to the error page itself)
+		pubhubs.joinRoom = vi.fn().mockResolvedValue(-1);
 
 		mount(Room, {
 			global: {
@@ -72,8 +72,8 @@ describe('Room.vue Test', () => {
 		// Wait for all async operations to complete
 		await flushPromises();
 
-		expect(pushed).not.toBeNull();
-		expect(pushed!.name).toEqual('error-page');
-		expect(pushed!.query.errorKey).toEqual('errors.cant_find_room');
+		expect(pubhubs.joinRoom).toHaveBeenCalledWith('!some_room:some.server');
+		// joinRoom already navigated; Room.vue must not navigate again
+		expect(pushed).toBeNull();
 	});
 });

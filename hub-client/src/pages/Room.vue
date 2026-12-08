@@ -409,7 +409,8 @@
 
 		hubSettings.hideBar();
 
-		const userIsMember = user.userId ? await pubhubs.isUserRoomMember(user.userId, props.id) : false;
+		// Check locally first; ask the server in case a room joined elsewhere hasn't synced yet
+		const userIsMember = rooms.ensureRoomFromSdk(props.id) || (!!user.userId && (await pubhubs.isUserRoomMember(user.userId, props.id)));
 		if (currentVersion !== updateVersion) return false;
 
 		if (userIsMember) {
@@ -429,11 +430,8 @@
 				joinSecuredRoom.value = props.id;
 				return true;
 			}
-			try {
-				await pubhubs.joinRoom(props.id);
-			} catch {
-				router.push({ name: 'error-page', query: { errorKey: 'errors.cant_find_room' } });
-			}
+			const result = await pubhubs.joinRoom(props.id);
+			if (result === -1) return true;
 		}
 
 		if (!rooms.currentRoom) return true;

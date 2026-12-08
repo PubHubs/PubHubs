@@ -310,12 +310,13 @@
 	import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
 	import { type TExpertProfileContent } from '@hub-client/models/events/TExpertEvent';
 	import type Room from '@hub-client/models/rooms/Room';
-	import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
+	import { type RoomListRoom, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 	import { type TUserAccount, UserPowerLevel } from '@hub-client/models/users/TUser';
 
 	// Stores
 	import { useDialog } from '@hub-client/stores/dialog';
 	import { useRooms } from '@hub-client/stores/rooms';
+	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
@@ -331,6 +332,7 @@
 
 	const { t } = useI18n();
 	const rooms = useRooms();
+	const settings = useSettings();
 	const userStore = useUser();
 	const profileFields = useProfileFields();
 	const dialog = useDialog();
@@ -344,18 +346,26 @@
 	// We can only inspect rooms the current (viewing) user has joined, so public
 	// rooms shown here are the ones both users have in common, not the full set.
 	//
-	// getMember() only sees lazily-loaded members, so for rooms whose member list
-	// hasn't been loaded it returns null. Fall back to the sliding-sync room-list
-	// state events (same approach as useUserRooms) so shared rooms still show up.
-	const hasJoined = (room: Room): boolean => {
-		if (room.getMember(props.userId)?.membership === 'join') return true;
-		const entry = rooms.roomList.find((e) => e.roomId === room.roomId);
-		return !!entry?.stateEvents.some((e) => e.type === 'm.room.member' && e.state_key === props.userId && e.content?.membership === 'join');
+	// Uses roomList, since Room objects only exist for rooms opened this session.
+	// A loaded member is live and wins; otherwise fall back to the (possibly stale) room-list state events.
+	const hasJoined = (entry: RoomListRoom): boolean => {
+		const member = rooms.room(entry.roomId)?.getMember(props.userId);
+		if (member) return member.membership === 'join';
+		return entry.stateEvents.some((e) => e.type === 'm.room.member' && e.state_key === props.userId && e.content?.membership === 'join');
 	};
 
-	const sharedSecuredRooms = computed(() => rooms.roomsArray.filter((r) => r.isSecuredRoom() && hasJoined(r)));
+	const sharedSecuredRooms = computed(() =>
+		rooms.roomList.filter((r) => r.roomType === RoomType.PH_MESSAGES_RESTRICTED && rooms.isJoinedRoom(r.roomId) && hasJoined(r)),
+	);
 
-	const commonPublicRooms = computed(() => rooms.roomsArray.filter((r) => (r.getType() === RoomType.PH_MESSAGES_DEFAULT || r.isForumRoom()) && hasJoined(r)));
+	const commonPublicRooms = computed(() =>
+		rooms.roomList.filter(
+			(r) =>
+				rooms.isJoinedRoom(r.roomId) &&
+				(r.roomType === RoomType.PH_MESSAGES_DEFAULT || (settings.isFeatureEnabled(FeatureFlag.forumRooms) && r.roomType === RoomType.PH_FORUM_ROOM)) &&
+				hasJoined(r),
+		),
+	);
 
 	// The hub-wide check the router applies to manage-users and manage-roles; it also decides who may send disclosure requests
 	const canManage = computed(() => userStore.isAdmin || roles.userIsHubStewardOrHigher());

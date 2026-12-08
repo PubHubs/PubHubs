@@ -167,12 +167,6 @@ describe('rooms Store', () => {
 			expect(rooms).toBeTypeOf('object');
 		});
 
-		test('roomsArray', () => {
-			const rooms = useRooms();
-			expect(rooms.roomsArray).toBeTypeOf('object');
-			expect(rooms.roomsArray.length).toBeTypeOf('number');
-		});
-
 		// Temporary removed because of TypeError: matrixRoom.getOrCreateFilteredTimelineSet is not a function
 		// test('sortedRoomsArray', () => {
 		// 	const rooms = useRooms();

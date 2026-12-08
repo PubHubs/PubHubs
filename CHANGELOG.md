@@ -13,6 +13,7 @@ _Sort as in this example list
 
 ## Not merged yet
 
+- [BUG] Fixed that a user had to disclose yivi credentials for a room they had already joined if they entered via the discover-room page
 - [NEW] Added a room edit sidebar for stewards in a room.
 - [NEW] A user can add an about description that shows up in the user details sidebar.
 - [NEW] Expert information can now be viewed in the user details sidebar.

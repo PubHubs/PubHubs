@@ -66,6 +66,7 @@ const nl = {
 		file_share: 'Dit bestand kon niet in het gesprek gedeeld worden. Probeer het nogmaals.',
 		no_valid_attribute: 'Een beveiligde kamer moet geldige attributen hebben',
 		cant_find_room: 'Deze kamer is op het moment niet beschikbaar',
+		no_room_access: 'Je hebt geen toegang tot deze kamer',
 		admin_error: 'Je bent geen beheerder!',
 		no_room_error: 'Gebruiker {0} is niet aangesloten bij een kamer in de hub.',
 		// Zie de opmerkingen bij deze sleutels in en.ts.
@@ -383,7 +384,6 @@ const nl = {
 		leave_only_admin: 'Waarschuwing: je bent de maker van de kamer en het enige lid van de kamer. Al je weggaat, wordt de kamer verwijderd.',
 		group_limit: 'Je kunt geen gebruikers meer aan de groep toevoegen.',
 		leave_dm_sure: 'Weet je zeker dat je dit gesprek wilt verlaten? Je verliest toegang tot de berichtgeschiedenis.',
-		try_again: 'Kan niet deelnemen aan kamer. Probeer het opnieuw.',
 		new_message: 'Bericht',
 		members: 'leden',
 		member: 'lid',
