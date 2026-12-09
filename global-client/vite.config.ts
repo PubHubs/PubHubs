@@ -5,7 +5,7 @@ import { URL, fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { VitePWA } from 'vite-plugin-pwa';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // The version shown in the about dialog and written to dist/version.txt.  CI sets PH_VERSION to the
 // release tag it is building; locally we describe the checkout, so a dev build reports what it was
@@ -126,6 +126,8 @@ export default defineConfig({
 			jsdom: { url: 'https://test.example' },
 		},
 		setupFiles: ['./test/setup-teardown-hooks.ts'],
+		// These need a real browser, see vitest.browser.config.ts.
+		exclude: [...configDefaults.exclude, 'test/browser/**'],
 		onConsoleLog(log: string) {
 			if (log.includes('Expected Room, got Object')) return false;
 			if (log.includes('Failed to resolve directive')) return false;
