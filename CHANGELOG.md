@@ -11,6 +11,10 @@ _Sort as in this example list
 - _[TYPO] - If a translation/typo in the UI has been changed or implemented_
 - _[INTERNAL] - Code changes not affecting functionality_
 
+## 09 December 2026 - v3.6.2
+
+- [HOTFIX] Fix transcryptor version number
+
 ## 30 November 2026 - v3.6.1
 
 - [BUG] Fixed that the Yivi button in the Android app did nothing when Yivi wasn't installed; it now opens Yivi in the Play Store.
