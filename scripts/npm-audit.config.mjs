@@ -81,6 +81,5 @@ export default {
 		{ id: 'GHSA-p96f-8xj2-g85p', reason: TAR, expires: TEMPORARY },
 		{ id: 'GHSA-3g3m-2fjr-6pw4', reason: GLOB, expires: TEMPORARY },
 		{ id: 'GHSA-c6wh-w8c3-cv3g', reason: GLOB, expires: TEMPORARY },
-		{ id: 'GHSA-c859-jr93-m5j4', reason: MINIMATCH, expires: TEMPORARY },
 	],
 };
