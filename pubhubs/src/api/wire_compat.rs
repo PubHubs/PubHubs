@@ -320,24 +320,7 @@ fn parse_label(label: &str) -> semver::Version {
 /// to edit that entry; otherwise to add a new one.
 fn suggest_label(latest_label: &str) -> String {
     match version::version() {
-        Some(v) => format!(">{}", strip_describe_suffix(v)),
+        Some(v) => format!(">{}", version::strip_describe_suffix(v)),
         None => latest_label.to_owned(),
     }
-}
-
-/// Strips git-describe's trailing `-<count>-g<hash>` (and optional `-dirty`)
-/// from a version string, returning the underlying tag.  Returns the input
-/// unchanged when no such suffix is present.
-fn strip_describe_suffix(v: &str) -> &str {
-    let trimmed = v.strip_suffix("-dirty").unwrap_or(v);
-    if let Some(g_idx) = trimmed.rfind("-g") {
-        let left = &trimmed[..g_idx];
-        if let Some(dash_idx) = left.rfind('-') {
-            let count = &left[dash_idx + 1..];
-            if !count.is_empty() && count.bytes().all(|b| b.is_ascii_digit()) {
-                return &left[..dash_idx];
-            }
-        }
-    }
-    trimmed
 }
