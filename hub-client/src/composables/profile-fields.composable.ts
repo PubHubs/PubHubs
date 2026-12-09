@@ -1,11 +1,11 @@
 // Packages
-import { ClientPrefix, MatrixError, Method } from 'matrix-js-sdk';
+import { MatrixError } from 'matrix-js-sdk';
 
 // Models
 import { type TExpertProfileContent } from '@hub-client/models/events/TExpertEvent';
 
-// Stores
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 // Custom profile fields (MSC4133, spec v1.16). Unlike account data, other users on the hub can read these.
 const PROFILE_FIELD_EXPERT_PROFILE = 'nl.pubhubs.expert_profile';
@@ -15,25 +15,14 @@ const PROFILE_FIELD_USER_DESCRIPTION = 'nl.pubhubs.user_description';
 const USER_DESCRIPTION_MAX_LENGTH = 500;
 
 const useProfileFields = () => {
-	const pubhubsStore = usePubhubsStore();
-
 	/**
 	 * Fetches one custom profile field from the server.
-	 *
-	 * Goes to the endpoint directly instead of through getExtendedProfileProperty, which writes every fetched
-	 * profile into the IndexedDB store and serves it from there forever after, so later edits would never show.
 	 *
 	 * @returns undefined when the user has not set the field
 	 */
 	const getProfileField = async <T>(userId: string, key: string): Promise<T | undefined> => {
 		try {
-			const response = await pubhubsStore.client.http.authedRequest<Record<string, unknown>>(
-				Method.Get,
-				`/profile/${encodeURIComponent(userId)}/${encodeURIComponent(key)}`,
-				undefined,
-				undefined,
-				{ prefix: ClientPrefix.V3 },
-			);
+			const response = await useMatrixService().getProfileProperty(userId, key);
 			return response[key] as T | undefined;
 		} catch (error) {
 			if (error instanceof MatrixError && error.errcode === 'M_NOT_FOUND') return undefined;
@@ -42,7 +31,7 @@ const useProfileFields = () => {
 	};
 
 	const setMyProfileField = async (key: string, value: unknown): Promise<void> => {
-		await pubhubsStore.client.setExtendedProfileProperty(key, value);
+		await useMatrixService().setProfileProperty(key, value);
 	};
 
 	const getExpertProfile = (userId: string) => getProfileField<TExpertProfileContent>(userId, PROFILE_FIELD_EXPERT_PROFILE);

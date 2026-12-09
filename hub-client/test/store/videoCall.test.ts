@@ -4,16 +4,17 @@ import type * as LivekitClient from 'livekit-client';
 import { setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { ApiError } from '@hub-client/logic/core/apiCore';
+import { VideocallStateType } from '@hub-client/logic/core/events';
+
+import { useHubSettings } from '@hub-client/stores/hub-settings';
 // Stores
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
 import useVideoCall from '@hub-client/stores/videoCall';
-import { useHubSettings } from '@hub-client/stores/hub-settings';
 
 // Logic
 import { setUpi18n } from '@hub-client/i18n';
-import { VideocallStateType } from '@hub-client/logic/core/events';
-import { ApiError } from '@hub-client/logic/core/apiCore';
 
 const livekit = vi.hoisted(() => ({
 	rooms: [] as Array<{ options: unknown; setE2EEEnabled: ReturnType<typeof vi.fn>; connect: ReturnType<typeof vi.fn> }>,
@@ -43,7 +44,9 @@ vi.mock('livekit-client', async () => {
 vi.mock('@hub-client/logic/core/e2eeWorker', () => ({ createE2EEWorker: () => ({ terminate: vi.fn() }) }));
 
 const trackCallMembers = vi.hoisted(() => vi.fn());
-vi.mock('@hub-client/logic/core/trackCallMembers', () => ({ trackCallMembers }));
+vi.mock('@hub-client/services/matrix.service', () => ({
+	useMatrixService: () => ({ userId: '@a:hub', deviceId: 'DEV1', trackCallMembers }),
+}));
 
 function fakeRtcSession(memberships: Array<{ userId: string; deviceId: string }> = []) {
 	return {
@@ -57,19 +60,22 @@ function fakeRtcSession(memberships: Array<{ userId: string; deviceId: string }>
 	};
 }
 
-function enterCallRoom({ e2eeAvailable = true, memberships = [] as Array<{ userId: string; deviceId: string }>, isDirectMessageRoom = false, powerLevels = {events: {'org.matrix.msc3401.call.member': 0 } } as object | null, videocallAvailable = true} = {}) {
+function enterCallRoom({
+	e2eeAvailable = true,
+	memberships = [] as Array<{ userId: string; deviceId: string }>,
+	isDirectMessageRoom = false,
+	powerLevels = { events: { 'org.matrix.msc3401.call.member': 0 } } as object | null,
+	videocallAvailable = true,
+} = {}) {
 	const rtcSession = fakeRtcSession(memberships);
 	(useRooms() as unknown as { currentRoom: unknown }).currentRoom = {
 		roomId: '!room:hub',
-		matrixRoom: {
-			client: { getUserId: () => '@a:hub', getDeviceId: () => 'DEV1' },
-			getJoinedMembers: () => [{ userId: '@a:hub' }, { userId: '@b:hub' }],
-		},
+		getJoinedMembersIds: () => ['@a:hub', '@b:hub'],
 		getPowerLevelsContent: () => powerLevels ?? undefined,
 		getLiveKitTokenResponse: vi.fn().mockResolvedValue(['livekit-token', 'wss://livekit.hub']),
 		getMatrixRTCSession: () => rtcSession,
 		getLastVideoCallTimeLineEvent: () => undefined,
-		isDirectMessageRoom: () => isDirectMessageRoom,
+		isDirectMessageRoom,
 	};
 	usePubhubsStore().e2eeAvailable = e2eeAvailable;
 	useHubSettings().$patch({ _videocallEnabled: videocallAvailable, _videocallAdminEnabled: videocallAvailable });
@@ -174,7 +180,7 @@ describe('videoCall store', () => {
 
 			await useVideoCall().connectToCall();
 
-			expect(trackCallMembers).toHaveBeenCalledWith(expect.anything(), ['@a:hub', '@b:hub']);
+			expect(trackCallMembers).toHaveBeenCalledWith(['@a:hub', '@b:hub']);
 			expect(trackCallMembers.mock.invocationCallOrder[0]).toBeLessThan(rtcSession.joinRTCSession.mock.invocationCallOrder[0]);
 		});
 
@@ -216,42 +222,42 @@ describe('videoCall store', () => {
 			Object.assign(pubhubs, { addVideoCallMessage, getEvent: vi.fn().mockResolvedValue({}), addMessage: vi.fn().mockResolvedValue(undefined) });
 			return { addVideoCallMessage };
 		}
-		
+
 		test('starts a new call when nobody else is connected', async () => {
-				enterCallRoom();
-				const { addVideoCallMessage } = stubMessages();
-				await useVideoCall().joinCall();
-				const startedCalls = addVideoCallMessage.mock.calls.filter(([, state]) => state === VideocallStateType.Started);
-				expect(startedCalls).toHaveLength(1);
+			enterCallRoom();
+			const { addVideoCallMessage } = stubMessages();
+			await useVideoCall().joinCall();
+			const startedCalls = addVideoCallMessage.mock.calls.filter(([, state]) => state === VideocallStateType.Started);
+			expect(startedCalls).toHaveLength(1);
 		});
 
 		test('ignores a leftover Matrix membership when nobody is connected to LiveKit', async () => {
-				enterCallRoom({ memberships: [{ userId: '@b:hub', deviceId: 'DEV2' }] });
-				const { addVideoCallMessage } = stubMessages();
-				await useVideoCall().joinCall();
-				const startedCalls = addVideoCallMessage.mock.calls.filter(([, state]) => state === VideocallStateType.Started);
-				expect(startedCalls).toHaveLength(1);
+			enterCallRoom({ memberships: [{ userId: '@b:hub', deviceId: 'DEV2' }] });
+			const { addVideoCallMessage } = stubMessages();
+			await useVideoCall().joinCall();
+			const startedCalls = addVideoCallMessage.mock.calls.filter(([, state]) => state === VideocallStateType.Started);
+			expect(startedCalls).toHaveLength(1);
 		});
 
 		test('joins the ongoing call, without announcing a new one, when someone else is connected', async () => {
-				livekit.remoteIdentities = ['@b:hub:DEV2'];
-				enterCallRoom();
-				const { addVideoCallMessage } = stubMessages();
-				await useVideoCall().joinCall();
-				expect(addVideoCallMessage).not.toHaveBeenCalled();
+			livekit.remoteIdentities = ['@b:hub:DEV2'];
+			enterCallRoom();
+			const { addVideoCallMessage } = stubMessages();
+			await useVideoCall().joinCall();
+			expect(addVideoCallMessage).not.toHaveBeenCalled();
 		});
 	});
 
 	describe('leaveCall "call ended" message', () => {
 		function inCall(remoteIdentities: string[], { isDirectMessageRoom = false } = {}) {
-        	setUpi18n();
-        	const { rtcSession } = enterCallRoom({ isDirectMessageRoom });
-        	const videoCall = useVideoCall();
+			setUpi18n();
+			const { rtcSession } = enterCallRoom({ isDirectMessageRoom });
+			const videoCall = useVideoCall();
 			videoCall.livekit_room = {
 				localParticipant: { audioTrackPublications: new Map(), videoTrackPublications: new Map() },
-            	remoteParticipants: new Map(remoteIdentities.map((identity) => [identity, { identity }])),
-	        	disconnect: vi.fn().mockResolvedValue(undefined),
-         	} as never;
+				remoteParticipants: new Map(remoteIdentities.map((identity) => [identity, { identity }])),
+				disconnect: vi.fn().mockResolvedValue(undefined),
+			} as never;
 			videoCall.rtc_session = rtcSession as never;
 			videoCall.eventId = '$start';
 			videoCall.changeAudioDevice = vi.fn().mockResolvedValue(undefined);
@@ -293,64 +299,60 @@ describe('videoCall store', () => {
 		});
 	});
 
- 	describe('setParticipantDecryptionState', () => {
-    	test('sets, changes and clears the decryption state of a participant', () => {
-    	    const videoCall = useVideoCall();
+	describe('setParticipantDecryptionState', () => {
+		test('sets, changes and clears the decryption state of a participant', () => {
+			const videoCall = useVideoCall();
 
-        	videoCall.setParticipantDecryptionState('@b:hub:DEV2', 'pending');
-        	expect(videoCall.decryption_states).toEqual({ '@b:hub:DEV2': 'pending' });
+			videoCall.setParticipantDecryptionState('@b:hub:DEV2', 'pending');
+			expect(videoCall.decryption_states).toEqual({ '@b:hub:DEV2': 'pending' });
 
-        	videoCall.setParticipantDecryptionState('@b:hub:DEV2', 'failed');
-    		expect(videoCall.decryption_states).toEqual({ '@b:hub:DEV2': 'failed' });
+			videoCall.setParticipantDecryptionState('@b:hub:DEV2', 'failed');
+			expect(videoCall.decryption_states).toEqual({ '@b:hub:DEV2': 'failed' });
 
-        	videoCall.setParticipantDecryptionState('@b:hub:DEV2', null);
-        	expect(videoCall.decryption_states).toEqual({});
-    	});
-    });
-
-
-	describe('call.member power level', () => {
-        test('refuses to join in an old room without a call.member power level', async () => {
-            // No events entry: state_default (50) applies, the user has 0
-            const { rtcSession } = enterCallRoom({ powerLevels: { state_default: 50 } });
-            const videoCall = useVideoCall();
-
-            expect(videoCall.insufficientPowerlevel).toBe(true);
-            await expect(videoCall.connectToCall()).resolves.toBe(false);
-            expect(rtcSession.joinRTCSession).not.toHaveBeenCalled();
-            expect(livekit.rooms).toHaveLength(0);
-        });
-
-        
-        test('does not block when the power levels are not known yet', async () => {
-            enterCallRoom({ powerLevels: null });
-
-            expect(useVideoCall().insufficientPowerlevel).toBe(false);
-        });
+			videoCall.setParticipantDecryptionState('@b:hub:DEV2', null);
+			expect(videoCall.decryption_states).toEqual({});
+		});
 	});
 
-  	describe('video calls not available on the hub', () => {
-    	test('refuses to join when the hub has video calls switched off', async () => {
-        	const { rtcSession } = enterCallRoom({ videocallAvailable: false });
-            const videoCall = useVideoCall();
+	describe('call.member power level', () => {
+		test('refuses to join in an old room without a call.member power level', async () => {
+			// No events entry: state_default (50) applies, the user has 0
+			const { rtcSession } = enterCallRoom({ powerLevels: { state_default: 50 } });
+			const videoCall = useVideoCall();
 
-            expect(videoCall.videocallUnavailable).toBe(true);
-            await expect(videoCall.connectToCall()).resolves.toBe(false);
-            expect(rtcSession.joinRTCSession).not.toHaveBeenCalled();
-            expect(livekit.rooms).toHaveLength(0);
-        });
+			expect(videoCall.insufficientPowerlevel).toBe(true);
+			await expect(videoCall.connectToCall()).resolves.toBe(false);
+			expect(rtcSession.joinRTCSession).not.toHaveBeenCalled();
+			expect(livekit.rooms).toHaveLength(0);
+		});
 
-        test('re-reads the hub flags when the server refuses the call with 403', async () => {
-            enterCallRoom();
-            const hubSettings = useHubSettings();
-            vi.mocked(hubSettings.fetchHubInfo).mockResolvedValue(undefined);
-            const room = useRooms().currentRoom as unknown as { getLiveKitTokenResponse: ReturnType<typeof vi.fn> };
-            room.getLiveKitTokenResponse.mockRejectedValue(new ApiError('Video calls are not available on this hub', 403));
+		test('does not block when the power levels are not known yet', async () => {
+			enterCallRoom({ powerLevels: null });
 
-            await expect(useVideoCall().connectToCall()).resolves.toBe(false);
-            expect(hubSettings.fetchHubInfo).toHaveBeenCalledOnce();
-        });
-    });
+			expect(useVideoCall().insufficientPowerlevel).toBe(false);
+		});
+	});
 
+	describe('video calls not available on the hub', () => {
+		test('refuses to join when the hub has video calls switched off', async () => {
+			const { rtcSession } = enterCallRoom({ videocallAvailable: false });
+			const videoCall = useVideoCall();
 
+			expect(videoCall.videocallUnavailable).toBe(true);
+			await expect(videoCall.connectToCall()).resolves.toBe(false);
+			expect(rtcSession.joinRTCSession).not.toHaveBeenCalled();
+			expect(livekit.rooms).toHaveLength(0);
+		});
+
+		test('re-reads the hub flags when the server refuses the call with 403', async () => {
+			enterCallRoom();
+			const hubSettings = useHubSettings();
+			vi.mocked(hubSettings.fetchHubInfo).mockResolvedValue(undefined);
+			const room = useRooms().currentRoom as unknown as { getLiveKitTokenResponse: ReturnType<typeof vi.fn> };
+			room.getLiveKitTokenResponse.mockRejectedValue(new ApiError('Video calls are not available on this hub', 403));
+
+			await expect(useVideoCall().connectToCall()).resolves.toBe(false);
+			expect(hubSettings.fetchHubInfo).toHaveBeenCalledOnce();
+		});
+	});
 });

@@ -19,6 +19,9 @@ import { DisclosurePurpose } from '@hub-client/models/components/signedMessages'
 import { DirectRooms, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
+
 // Stores
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
@@ -172,7 +175,7 @@ function useManageRoles() {
 					return [];
 				}
 
-				const events = await pubhubsStore.client.createMessagesRequest(
+				const events = await useMatrixService().createMessagesRequest(
 					dmRoom.roomId,
 					fromToken ?? null,
 					MESSAGES_PER_PAGE,
@@ -358,7 +361,7 @@ function useManageRoles() {
 	const removeRoleInvite = async (roleInvite: TRoleInvitation): Promise<void> => {
 		roleInvitations.value = roleInvitations.value.filter((u) => u.userId !== roleInvite.userId || u.roomId !== roleInvite.roomId);
 
-		await redactRoleInvitation(pubhubsStore.client, roleInvite);
+		await redactRoleInvitation(roleInvite);
 	};
 
 	/**
@@ -369,7 +372,7 @@ function useManageRoles() {
 
 		try {
 			// Set user's power level to Steward (50); the hub's spam checker allows stewards and up to do this
-			await pubhubsStore.client.setPowerLevel(entry.invitation.roomId, entry.invitation.userId, UserPowerLevel.Steward);
+			await useMatrixService().setPowerLevel(entry.invitation.roomId, entry.invitation.userId, UserPowerLevel.Steward);
 
 			await removeRoleInvite(entry.invitation);
 			await refreshRoles();
@@ -390,7 +393,7 @@ function useManageRoles() {
 
 		try {
 			// Set user's power level to Expert (25)
-			await pubhubsStore.client.setPowerLevel(entry.roomId, entry.userId, UserPowerLevel.Expert);
+			await useMatrixService().setPowerLevel(entry.roomId, entry.userId, UserPowerLevel.Expert);
 
 			// Remove the invitation
 			await removeRoleInvite(entry.invitation);
@@ -471,7 +474,7 @@ function useManageRoles() {
 
 		try {
 			// Reset user's power level to User (0)
-			await pubhubsStore.client.setPowerLevel(entry.roomId, entry.userId, UserPowerLevel.User);
+			await useMatrixService().setPowerLevel(entry.roomId, entry.userId, UserPowerLevel.User);
 
 			await refreshRoles();
 			clearSelection();
@@ -491,7 +494,7 @@ function useManageRoles() {
 
 		try {
 			// Reset user's power level to User (0)
-			await pubhubsStore.client.setPowerLevel(entry.roomId, entry.userId, UserPowerLevel.User);
+			await useMatrixService().setPowerLevel(entry.roomId, entry.userId, UserPowerLevel.User);
 
 			await refreshRoles();
 			clearSelection();

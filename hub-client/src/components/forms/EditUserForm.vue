@@ -109,6 +109,8 @@
 	import { type UserRoomPermission } from '@hub-client/models/hubmanagement/types/roomPerm';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
+	import { useMatrixService } from '@hub-client/services/matrix.service';
+
 	// Stores
 	import { useDialog } from '@hub-client/stores/dialog';
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -139,6 +141,7 @@
 	const user = useUser();
 	const rooms = useRooms();
 	const settings = useSettings();
+	const matrixService = useMatrixService();
 
 	// Stewards can't use the admin API, so their rooms come from the local room list
 	const { visibleRooms: moderatedRooms } = useUserRooms(
@@ -259,7 +262,7 @@
 			if (props.administrator) {
 				await props.administrator.changePermission(props.userId, roomId, newPl);
 			} else {
-				await pubhubs.client.setPowerLevel(roomId, props.userId, newPl);
+				await matrixService.setPowerLevel(roomId, props.userId, newPl);
 			}
 			savedPowerLevel.value[roomId] = newPl;
 			rowSaved.value[roomId] = true;

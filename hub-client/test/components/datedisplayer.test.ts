@@ -22,7 +22,7 @@ vi.mock('@hub-client/composables/useTimeFormat', () => ({
 vi.mock('@hub-client/stores/rooms', () => ({
 	useRooms: () => ({
 		currentRoom: {
-			hasMessages: vi.fn(() => true),
+			hasMessages: true,
 		},
 	}),
 }));

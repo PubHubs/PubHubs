@@ -74,7 +74,7 @@
 				>
 					<li
 						v-for="child in visibleChildren"
-						:key="child.event.matrixEvent.event.event_id"
+						:key="child.event.event.event_id"
 					>
 						<ForumComment
 							:node="child"
@@ -113,7 +113,7 @@
 
 <script setup lang="ts">
 	// Packages
-	import { EventType, type MatrixEvent } from 'matrix-js-sdk';
+	import { EventType } from 'matrix-js-sdk';
 	import { computed, ref } from 'vue';
 
 	// Components
@@ -126,13 +126,14 @@
 
 	// Models
 	import { RelationType } from '@hub-client/models/constants';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 	import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
 	import { type ForumCommentNode } from '@hub-client/models/forum/TForumComment';
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	const props = defineProps<{
 		node: ForumCommentNode;
-		room: Room;
+		room: PHRoom;
 		depth: number;
 		maxDepth: number;
 		activeReactionPanel: string | null;
@@ -149,10 +150,10 @@
 
 	const collapsed = ref(false);
 
-	const eventId = computed(() => props.node.event.matrixEvent.getId()!);
+	const eventId = computed(() => props.node.event.id!);
 
 	// Deleted comments only remain as placeholders for their replies; no voting on those
-	const isDeletedComment = computed(() => props.node.event.isDeleted || props.node.event.matrixEvent.isRedacted());
+	const isDeletedComment = computed(() => props.node.event.isDeleted || props.node.event.isRedacted);
 
 	// Past the maximum visual depth, deeper branches continue at the same indentation
 	const indentChildren = computed(() => props.depth + 1 <= props.maxDepth);
@@ -170,7 +171,7 @@
 	const holdsTarget = computed(() => !!props.targetEventId && subtreeContains(props.node, props.targetEventId));
 
 	function subtreeContains(node: ForumCommentNode, targetId: string): boolean {
-		return node.children.some((child) => child.event.matrixEvent.getId() === targetId || subtreeContains(child, targetId));
+		return node.children.some((child) => child.event.id === targetId || subtreeContains(child, targetId));
 	}
 
 	const isCollapsed = computed(() => collapsed.value && !holdsTarget.value);
@@ -190,14 +191,12 @@
 		return props.node.children.slice(visibleChildren.value.length).reduce((sum, child) => sum + 1 + countDescendants(child), 0);
 	});
 
-	const reactionEvents = computed<MatrixEvent[]>(() => {
+	const reactionEvents = computed<PHEVENT[]>(() => {
 		if (isDeletedComment.value) return [];
-		return props.room
-			.getRelatedEventsByType(props.node.event.matrixEvent.getId()!, {
-				eventType: EventType.Reaction,
-				contentRelType: RelationType.Annotation,
-			})
-			.map((e) => e.matrixEvent as MatrixEvent);
+		return props.room.getRelatedEventsByType(props.node.event.id!, {
+			eventType: EventType.Reaction,
+			contentRelType: RelationType.Annotation,
+		});
 	});
 
 	function isVoteKey(key: string | undefined): boolean {

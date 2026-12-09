@@ -42,7 +42,8 @@ describe('sanitizeHtml', () => {
 	});
 
 	test('no iframe', () => {
-		const source = '<iframe src="https://stable.pubhubs.ihub.ru.nl/client#/hub/stable-testhub/!hMHJilXfJAMGFXKNwZ:stable.testhub-matrix.ihub.ru.nl" title="W3Schools Free Online Web Tutorials"></iframe>';
+		const source =
+			'<iframe src="https://stable.pubhubs.ihub.ru.nl/client#/hub/stable-testhub/!hMHJilXfJAMGFXKNwZ:stable.testhub-matrix.ihub.ru.nl" title="W3Schools Free Online Web Tutorials"></iframe>';
 		const clean = sanitizeHtml(source);
 		expect(clean).not.toEqual(source);
 		expect(clean).toEqual('');

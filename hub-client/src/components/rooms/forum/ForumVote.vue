@@ -40,7 +40,6 @@
 
 <script setup lang="ts">
 	// Packages
-	import { type MatrixEvent } from 'matrix-js-sdk';
 	import { computed, ref } from 'vue';
 
 	// Components
@@ -51,15 +50,16 @@
 	import { createLogger } from '@hub-client/logic/logging/Logger';
 
 	// Models
-	import { Redaction, RelationType } from '@hub-client/models/constants';
-	import type Room from '@hub-client/models/rooms/Room';
+	import { RelationType } from '@hub-client/models/constants';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		room: Room;
+		room: PHRoom;
 		eventId: string;
 	}>();
 
@@ -84,7 +84,7 @@
 	async function vote(key: VoteKey) {
 		if (busy.value) return;
 		busy.value = true;
-		const myEvents = voteEvents.value.filter((event) => event.getSender() === user.userId);
+		const myEvents = voteEvents.value.filter((event) => event.sender === user.userId);
 		const sameKey = myEvents.filter((event) => event.getContent()[RelationType.RelatesTo]?.key === key);
 		const otherKey = myEvents.filter((event) => event.getContent()[RelationType.RelatesTo]?.key !== key);
 		try {
@@ -103,11 +103,11 @@
 		}
 	}
 
-	async function removeVotes(events: MatrixEvent[]) {
+	async function removeVotes(events: PHEVENT[]) {
 		for (const event of events) {
-			const eventId = event.getId();
+			const eventId = event.id;
 			if (!eventId) continue;
-			await pubhubs.client.redactEvent(props.room.roomId, eventId, undefined, { reason: Redaction.Deleted });
+			await pubhubs.deleteMessage(props.room.roomId, eventId);
 			props.room.addToRedactedEventIds(eventId);
 		}
 	}

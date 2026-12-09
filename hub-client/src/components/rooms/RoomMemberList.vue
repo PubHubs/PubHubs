@@ -200,7 +200,7 @@
 
 	// Models
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { UserAction, UserPowerLevel } from '@hub-client/models/users/TUser';
 
 	// Store
@@ -208,7 +208,7 @@
 
 	const props = defineProps({
 		room: {
-			type: Room,
+			type: PHRoom,
 			required: true,
 		},
 		disableDM: {
@@ -272,7 +272,7 @@
 	// opened from elsewhere (e.g. a message bubble's "user details" action).
 	// Only enabled for non-DM rooms (public/secured); group DMs are direct message rooms and excluded.
 	const selectedMemberId = sidebar.selectedMemberId;
-	const canOpenProfile = computed(() => !props.room.isDirectMessageRoom());
+	const canOpenProfile = computed(() => !props.room.isDirectMessageRoom);
 
 	// The member's state in the room decides which moderation actions apply.
 	const selectedMemberActions = computed<MenuItem[]>(() => (selectedMemberId.value ? getMemberUserDetailsMenuItems(selectedMemberId.value) : []));

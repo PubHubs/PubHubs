@@ -1,5 +1,5 @@
 // Packages
-import { Direction, EventTimeline, EventType, Filter, type IRoomEvent, type MatrixClient, type MatrixEvent, MsgType } from 'matrix-js-sdk';
+import { Direction, EventTimeline, EventType, Filter, type IRoomEvent, type MatrixEvent, MsgType } from 'matrix-js-sdk';
 import { shallowReactive } from 'vue';
 
 // Stores
@@ -11,12 +11,15 @@ import { createLogger } from '@hub-client/logic/logging/Logger';
 
 // Models
 import { MatrixEventType, Redaction, type RelatedEventsOptions, RelationType, SystemDefaults } from '@hub-client/models/constants';
+import { PHEVENT } from '@hub-client/models/events/PHEvent';
 import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 import { type TExpertVerificationMessageContent } from '@hub-client/models/events/TExpertEvent';
-import { TimelineEvent } from '@hub-client/models/events/TimelineEvent';
 import { editedContent } from '@hub-client/models/events/edits';
 import { isVisibleEvent } from '@hub-client/models/events/isVisibleEvent';
 import { type TCurrentEvent } from '@hub-client/models/events/types';
+
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { useUser } from '@hub-client/stores/user';
@@ -57,40 +60,35 @@ class TimelineManager {
 	};
 
 	private user = useUser();
-	private client: MatrixClient;
 
 	/**
 	 * Visible events only (filtered through isVisibleEvent), kept ascending by
 	 * ts (oldest first). Readers may rely on the invariant: events[length - 1]
 	 * is the newest known visible event.
 	 */
-	private _timelineEvents: TimelineEvent[] = [];
+	private _timelineEvents: PHEVENT[] = [];
 
-	private get timelineEvents(): TimelineEvent[] {
+	private get timelineEvents(): PHEVENT[] {
 		return this._timelineEvents;
 	}
 
 	/** WARNING: the array you pass is used as-is; make sure it is not modified later. */
-	private set timelineEvents(events: TimelineEvent[]) {
-		events.sort((a, b) => a.matrixEvent.getTs() - b.matrixEvent.getTs());
+	private set timelineEvents(events: PHEVENT[]) {
+		events.sort((a, b) => a.timestamp - b.timestamp);
 		this._timelineEvents = events;
 
 		// Vue only notifies watchers when the id actually changes
-		this.latestVideoCall.eventId = events
-			.findLast(
-				(e) =>
-					e.matrixEvent.getContent()?.msgtype === PubHubsMgType.VideoCall &&
-					e.matrixEvent.getContent()?.videocallstate === VideocallStateType.Started,
-			)
-			?.matrixEvent.getId();
+		this.latestVideoCall.eventId = events.findLast(
+			(e) => e.getContent()?.msgtype === PubHubsMgType.VideoCall && e.getContent()?.videocallstate === VideocallStateType.Started,
+		)?.id;
 	}
 
 	/** Increasing version counter, bumped on every timeline mutation */
 	private _timelineVersion: number = 0;
 	/** Contains all redacted events, deletions and edits */
-	private redactedEvents: TimelineEvent[] = [];
+	private redactedEvents: PHEVENT[] = [];
 	/** Contains all roomlibrary events */
-	private libraryEvents: TimelineEvent[] = [];
+	private libraryEvents: PHEVENT[] = [];
 
 	/** Contains all related events: reactions, annotations etc. */
 	private relatedEvents: TRelatedEvents[] = [];
@@ -147,9 +145,8 @@ class TimelineManager {
 		PubHubsMgType.VideoCallModify,
 	]);
 
-	constructor(roomId: string, client: MatrixClient) {
+	constructor(roomId: string) {
 		this.roomId = roomId;
-		this.client = client;
 		this.MessageFilter.setDefinition(this.timelineFilter);
 		this.LibraryFilter.setDefinition(this.fileLibraryFilter);
 	}
@@ -210,13 +207,13 @@ class TimelineManager {
 	 * @returns
 	 */
 	async initFileLibrary() {
-		const eventMapper = this.client.getEventMapper();
+		const eventMapper = useMatrixService().getEventMapper();
 		const newEvents: MatrixEvent[] = [];
 		let fileCount = 0;
 		let fromToken: string | null = null;
 		// Signatures and deleted files also fill pages, so keep paging (capped) until enough files are found
 		for (let page = 0; page < SystemDefaults.maxLibraryPages && fileCount < SystemDefaults.maxLibraryFiles; page++) {
-			const messageResponse = await this.client.createMessagesRequest(
+			const messageResponse = await useMatrixService().createMessagesRequest(
 				this.roomId,
 				fromToken,
 				SystemDefaults.maxLibraryFiles,
@@ -229,19 +226,19 @@ class TimelineManager {
 			if (this.isRoomBoundary(messageResponse)) break;
 			fromToken = messageResponse.end ?? null;
 		}
-		const newTimelineEvents = newEvents.map((event) => new TimelineEvent({ matrixEvent: event, roomId: this.roomId }));
+		const newTimelineEvents = newEvents.map((event) => new PHEVENT({ matrixEvent: event, roomId: this.roomId }));
 
 		// This is called on opening the filelibrary. Then there may already have been some files added through the sliding sync.
 		// So we need to add these files to the existing, with filtering out the duplicates (by eventId)
 		this.fileLibraryAddEvents(newTimelineEvents);
 	}
 
-	fileLibraryAddEvents(newEvents: TimelineEvent[]) {
-		const existingEventIds = new Set(this.libraryEvents.map((x) => x.matrixEvent.event.event_id));
+	fileLibraryAddEvents(newEvents: PHEVENT[]) {
+		const existingEventIds = new Set(this.libraryEvents.map((x) => x.event.event_id));
 		newEvents.forEach((event) => {
-			if (!existingEventIds.has(event.matrixEvent.event.event_id)) {
+			if (!existingEventIds.has(event.event.event_id)) {
 				this.libraryEvents.push(event);
-				existingEventIds.add(event.matrixEvent.event.event_id);
+				existingEventIds.add(event.event.event_id);
 			}
 		});
 	}
@@ -286,36 +283,39 @@ class TimelineManager {
 	/**
 	 * Applies pending m.replace edits to their target events: overwrites the original content
 	 * with `m.new_content` (preserving the original relation so replies/threads keep their context),
-	 * regenerates the processed body via a fresh TimelineEvent wrapper and stamps `ph_edited_ts`.
+	 * regenerates the processed body via a fresh PHEVENT wrapper and stamps `ph_edited_ts`.
 	 * Mirrors applyIsDeleted. The original content is overwritten, so it is never rendered.
 	 * Targets not in the managed timeline (e.g. thread replies) are still updated via the SDK room.
 	 * @returns ids of events whose content changed, so callers can refresh other views (e.g. threads)
 	 */
 	private applyEdits(): string[] {
 		if (this.editEvents.size === 0) return [];
-		const room = this.client.getRoom(this.roomId);
+		const room = useMatrixService().getRoom(this.roomId);
 		const changedIds: string[] = [];
 
 		for (const [targetEventId, editEvent] of this.editEvents) {
 			// Prefer the managed timeline (so we can swap the wrapper for reactivity), fall back to the SDK room.
-			const index = this._timelineEvents.findIndex((e) => e.matrixEvent.getId() === targetEventId);
-			const target = index !== -1 ? this._timelineEvents[index].matrixEvent : room?.findEventById(targetEventId);
-			if (!target) continue;
+			const index = this._timelineEvents.findIndex((e) => e.id === targetEventId);
+			const managed = index !== -1 ? this._timelineEvents[index] : undefined;
+			const fallback = managed ? undefined : room?.findEventById(targetEventId);
+			const targetEvent = managed?.event ?? fallback?.event;
+			const targetSender = managed?.sender ?? fallback?.getSender();
+			if (!targetEvent) continue;
 
-			if (editEvent.getSender() !== target.getSender()) {
-				logger.warn(`Skipping edit: sender mismatch (edit from ${editEvent.getSender()}, original from ${target.getSender()})`);
+			if (editEvent.getSender() !== targetSender) {
+				logger.warn(`Skipping edit: sender mismatch (edit from ${editEvent.getSender()}, original from ${targetSender})`);
 				continue;
 			}
 
 			// Undefined when this (or a newer) edit was already applied.
-			const content = editedContent(target.event, editEvent.event);
+			const content = editedContent(targetEvent, editEvent.event);
 			if (!content) continue;
-			target.event.content = content;
+			targetEvent.content = content;
 
-			if (index !== -1) {
+			if (managed) {
 				// Fresh wrapper re-runs the content transform (regenerates ph_body) and changes the prop
 				// reference so the bubble re-renders.
-				this._timelineEvents[index] = new TimelineEvent({ matrixEvent: target, roomId: this.roomId });
+				this._timelineEvents[index] = managed.rewrap();
 			}
 			changedIds.push(targetEventId);
 		}
@@ -328,7 +328,7 @@ class TimelineManager {
 	}
 
 	private cleanupHideMessageEvents(): void {
-		const timelineEventIds = new Set(this.timelineEvents.map((e) => e.matrixEvent.getId()));
+		const timelineEventIds = new Set(this.timelineEvents.map((e) => e.id));
 		for (const targetEventId of this.hideMessageEvents.keys()) {
 			if (!timelineEventIds.has(targetEventId)) {
 				this.hideMessageEvents.delete(targetEventId);
@@ -386,7 +386,7 @@ class TimelineManager {
 	}
 
 	private cleanupExpertVerificationEvents(): void {
-		const timelineEventIds = new Set(this.timelineEvents.map((e) => e.matrixEvent.getId()));
+		const timelineEventIds = new Set(this.timelineEvents.map((e) => e.id));
 		for (const targetEventId of [...this.expertVerificationEvents.keys()]) {
 			if (!timelineEventIds.has(targetEventId)) {
 				this.expertVerificationEvents.delete(targetEventId);
@@ -435,9 +435,9 @@ class TimelineManager {
 			if (eventToAdd.getContent()?.[RelationType.RelatesTo]?.[RelationType.RelType] === RelationType.Thread) {
 				// Fetch thread for newly created threads that are not the currentthread and ar not yet recognized as thread in this client
 				const rootId = eventToAdd.getContent()?.[RelationType.RelatesTo]?.event_id;
-				const rootEvent = this.timelineEvents.find((x) => rootId === x.matrixEvent.getId());
+				const rootEvent = this.timelineEvents.find((x) => rootId === x.id);
 				if (rootEvent) {
-					const room = this.client?.getRoom(this.roomId);
+					const room = useMatrixService().getRoom(this.roomId);
 					if (room) {
 						const alreadyExists = room.findEventById(eventToAdd.getId() ?? '');
 						const alreadyInThread = rootEvent.isEventInThread(eventToAdd.getId() ?? '');
@@ -470,24 +470,24 @@ class TimelineManager {
 		if (changed) this.relatedEventsRevision.count++;
 	}
 
-	public getRelatedEvents(eventId: string): TimelineEvent[] {
+	public getRelatedEvents(eventId: string): PHEVENT[] {
 		if (!this._relatedEventsMap) {
 			this._relatedEventsMap = new Map(this.relatedEvents.map((x) => [x.eventId, x]));
 		}
-		return this._relatedEventsMap.get(eventId)?.relatedEvents.map((x) => new TimelineEvent({ matrixEvent: x, roomId: this.roomId })) ?? [];
+		return this._relatedEventsMap.get(eventId)?.relatedEvents.map((x) => new PHEVENT({ matrixEvent: x, roomId: this.roomId })) ?? [];
 	}
 
 	// Gets related events, either all (defined in this.relatedEventTypes) or of one specific type and or contenttype (for instance EvenType.Reaction, RelationType.Annotation)
-	public getRelatedEventsByType(eventId: string, options: RelatedEventsOptions = {}): TimelineEvent[] {
+	public getRelatedEventsByType(eventId: string, options: RelatedEventsOptions = {}): PHEVENT[] {
 		const relatedEvents = this.getRelatedEvents(eventId);
 		if (!relatedEvents) {
 			return [];
 		}
 		const byEventType = options.eventType
-			? relatedEvents.filter((event) => event.matrixEvent.getType() === options.eventType)
-			: relatedEvents.filter((event) => this.relatedEventTypes.has(event.matrixEvent.getType() as EventType | PubHubsMgType));
+			? relatedEvents.filter((event) => event.type === options.eventType)
+			: relatedEvents.filter((event) => this.relatedEventTypes.has(event.type as EventType | PubHubsMgType));
 		const byContentType = options.contentRelType
-			? byEventType.filter((event) => event.matrixEvent.getContent()?.[RelationType.RelatesTo]?.rel_type === options.contentRelType)
+			? byEventType.filter((event) => event.getContent()?.[RelationType.RelatesTo]?.rel_type === options.contentRelType)
 			: byEventType;
 		return byContentType.filter((x) => !x.isDeleted);
 	}
@@ -499,22 +499,22 @@ class TimelineManager {
 	 * @param threadrootIds List of threat rootIds coming from sliding sync
 	 * @returns string | undefined - the Id of the event to scroll the roomtimeline to
 	 */
-	private async addEventList(eventList: TimelineEvent[]): Promise<string | undefined> {
+	private async addEventList(eventList: PHEVENT[]): Promise<string | undefined> {
 		// First time loading or any of the events are sent by this user: make sure to scroll the Roomtimeline
 		// otherwise: subsequent scrolling will make the events visible
 		let scrollToEventId = undefined;
 		if (this.timelineEvents.length === 0) {
 			// scroll to last event in timeline
-			scrollToEventId = eventList[eventList.length - 1]?.matrixEvent.getId() ?? undefined;
+			scrollToEventId = eventList[eventList.length - 1]?.id ?? undefined;
 		}
-		if (eventList.some((x) => x.matrixEvent.getSender()?.trim() === this.user.userId?.trim())) {
+		if (eventList.some((x) => x.sender?.trim() === this.user.userId?.trim())) {
 			// scroll to first new event
-			scrollToEventId = eventList[0]?.matrixEvent.getId() ?? undefined;
+			scrollToEventId = eventList[0]?.id ?? undefined;
 		}
 
 		// only add what isn't there yet
-		const existingIds = new Set(this.timelineEvents.map((x) => x.matrixEvent.getId()));
-		const newOnly = eventList.filter((x) => !existingIds.has(x.matrixEvent.getId()));
+		const existingIds = new Set(this.timelineEvents.map((x) => x.id));
+		const newOnly = eventList.filter((x) => !existingIds.has(x.id));
 		this.timelineEvents = [...this.timelineEvents, ...newOnly];
 
 		this.applyEdits();
@@ -529,7 +529,7 @@ class TimelineManager {
 	 * @param currentEvent event to load the timeline to
 	 * @returns
 	 */
-	public async loadToEvent(currentEvent: TCurrentEvent): Promise<TimelineEvent[]> {
+	public async loadToEvent(currentEvent: TCurrentEvent): Promise<PHEVENT[]> {
 		logger.info(`Loading timeline to event ${currentEvent.eventId}`);
 		// in case the event is not currently in the list: try to get it from its timeline
 		const timeline = await this.getEventTimeline(currentEvent.eventId);
@@ -558,8 +558,8 @@ class TimelineManager {
 	 * Maps events into the visible timeline, caps it to the window size and refreshes derived state
 	 * (hidden messages, edits, timeline version). Shared by the initial-load paths.
 	 */
-	private commitTimelineEvents(events: MatrixEvent[]): TimelineEvent[] {
-		let mappedEvents = events.map((event) => new TimelineEvent({ matrixEvent: event, roomId: this.roomId }));
+	private commitTimelineEvents(events: MatrixEvent[]): PHEVENT[] {
+		let mappedEvents = events.map((event) => new PHEVENT({ matrixEvent: event, roomId: this.roomId }));
 		mappedEvents = this.ensureListLength(this.timelineEvents, mappedEvents, SystemDefaults.roomTimelineLimit, Direction.Backward);
 		this.timelineEvents = mappedEvents;
 		this.cleanupHideMessageEvents();
@@ -580,7 +580,7 @@ class TimelineManager {
 	 * @returns the number of visible events that were seeded
 	 */
 	public seedFromLiveTimeline(): number {
-		const room = this.client?.getRoom(this.roomId);
+		const room = useMatrixService().getRoom(this.roomId);
 		if (!room) return 0;
 
 		// prepareEvents sorts oldest -> newest; the SDK live timeline is not guaranteed to be ordered by ts
@@ -590,7 +590,7 @@ class TimelineManager {
 		const committed = this.commitTimelineEvents(visibleEvents);
 
 		// The list is sorted by recency, so the newest event of the room is loaded
-		this.paginationState.lastMessageId = committed[committed.length - 1]?.matrixEvent.getId();
+		this.paginationState.lastMessageId = committed[committed.length - 1]?.id;
 
 		return visibleEvents.length;
 	}
@@ -604,7 +604,7 @@ class TimelineManager {
 	 * Starting at the live end (token = null) and paginating only backward, this needs just enough
 	 * requests to collect `initialRoomTimelineLimit` visible events, usually a single one.
 	 */
-	public async loadLatestTimeline(): Promise<TimelineEvent[]> {
+	public async loadLatestTimeline(): Promise<PHEVENT[]> {
 		let collected: MatrixEvent[] = [];
 		let currentToken: string | null = null;
 		let iterations = 0;
@@ -612,7 +612,7 @@ class TimelineManager {
 
 		while (collected.length < SystemDefaults.initialRoomTimelineLimit && iterations < SystemDefaults.maxPaginationIterations && !reachedEnd) {
 			iterations++;
-			const messagesResponse = await this.client.createMessagesRequest(
+			const messagesResponse = await useMatrixService().createMessagesRequest(
 				this.roomId,
 				currentToken,
 				SystemDefaults.initialRoomTimelineLimit,
@@ -620,7 +620,7 @@ class TimelineManager {
 				this.MessageFilter,
 			);
 
-			const eventMapper = this.client.getEventMapper();
+			const eventMapper = useMatrixService().getEventMapper();
 			const newEvents = messagesResponse.chunk.map((x: IRoomEvent) => eventMapper(x));
 
 			// prepareEvents sorts each batch oldest -> newest, so prepending successive (older) batches keeps order
@@ -661,16 +661,13 @@ class TimelineManager {
 
 		// Redacted Events
 		const redactedEvents = matrixEvents.filter((event) => event.getType() === EventType.RoomRedaction);
-		this.redactedEvents = [...this.redactedEvents, ...redactedEvents.map((x) => new TimelineEvent({ matrixEvent: x, roomId: this.roomId }))];
+		this.redactedEvents = [...this.redactedEvents, ...redactedEvents.map((x) => new PHEVENT({ matrixEvent: x, roomId: this.roomId }))];
 
 		// TODO this is now necessary for reactions that use RedactedEventIds, in the future refactor to use standard redactions
 		// if the redacted event concerns a deleted reaction, put the id in the redactedEventIds
 		this.redactedEvents.forEach((redacted) => {
-			if (
-				redacted.matrixEvent.getType() === MatrixEventType.RoomRedaction &&
-				redacted.matrixEvent.getContent()?.[Redaction.Reason] === Redaction.Deleted
-			) {
-				const deletedEvent = redacted.matrixEvent.getContent()?.[Redaction.Redacts];
+			if (redacted.type === MatrixEventType.RoomRedaction && redacted.getContent()?.[Redaction.Reason] === Redaction.Deleted) {
+				const deletedEvent = redacted.getContent()?.[Redaction.Redacts];
 				if (!this.redactedEventIds.some((x) => x === deletedEvent)) {
 					this.redactedEventIds.push(deletedEvent);
 				}
@@ -684,7 +681,7 @@ class TimelineManager {
 				x.getType() !== Redaction.DeletedFromLibrary &&
 				x.getType() !== Redaction.Redacts,
 		);
-		this.fileLibraryAddEvents(libraryEvents.map((x) => new TimelineEvent({ matrixEvent: x, roomId: this.roomId })));
+		this.fileLibraryAddEvents(libraryEvents.map((x) => new PHEVENT({ matrixEvent: x, roomId: this.roomId })));
 
 		this.applyIsDeleted([...this.timelineEvents, ...this.libraryEvents]);
 
@@ -694,7 +691,7 @@ class TimelineManager {
 		matrixEvents = this.prepareEvents(matrixEvents);
 		if (matrixEvents.length === 0) return undefined;
 
-		const eventList = matrixEvents.map((event) => new TimelineEvent({ matrixEvent: event, roomId: this.roomId }));
+		const eventList = matrixEvents.map((event) => new PHEVENT({ matrixEvent: event, roomId: this.roomId }));
 
 		// if the lastMessageId is undefined
 		// or this events contains the lastMessageId
@@ -702,17 +699,17 @@ class TimelineManager {
 		// then we can add the new events
 		if (
 			this.paginationState.lastMessageId === undefined ||
-			this.timelineEvents.some((x) => x.matrixEvent.getId() === this.paginationState.lastMessageId) ||
-			eventList.some((x) => x.matrixEvent.getSender() === this.user.userId)
+			this.timelineEvents.some((x) => x.id === this.paginationState.lastMessageId) ||
+			eventList.some((x) => x.sender === this.user.userId)
 		) {
-			this.paginationState.lastMessageId = eventList[eventList.length - 1]?.matrixEvent.getId();
+			this.paginationState.lastMessageId = eventList[eventList.length - 1]?.id;
 			let scrollToEventId: string | undefined;
 			if (this.timelineEvents.length === 0) {
-				const lastEventId = eventList[eventList.length - 1].matrixEvent.getId();
+				const lastEventId = eventList[eventList.length - 1].id;
 				if (lastEventId) {
 					await this.loadToEvent({ eventId: lastEventId });
 				}
-				scrollToEventId = eventList[eventList.length - 1]?.matrixEvent.getId();
+				scrollToEventId = eventList[eventList.length - 1]?.id;
 			} else {
 				scrollToEventId = await this.addEventList(eventList);
 			}
@@ -733,15 +730,13 @@ class TimelineManager {
 	/**
 	 * Gets the redaction event for a given event ID
 	 * @param eventId
-	 * @returns The redaction TimelineEvent or undefined
+	 * @returns The redaction PHEVENT or undefined
 	 */
-	private getRedactionEvent(eventId: string): TimelineEvent | undefined {
+	private getRedactionEvent(eventId: string): PHEVENT | undefined {
 		if (this.redactedEvents.length <= 0) return undefined;
 		return this.redactedEvents.find(
 			(event) =>
-				event.matrixEvent.getContent()?.[Redaction.Redacts] === eventId &&
-				event.matrixEvent.getType() === MatrixEventType.RoomRedaction &&
-				event.matrixEvent.getContent()?.[Redaction.Reason],
+				event.getContent()?.[Redaction.Redacts] === eventId && event.type === MatrixEventType.RoomRedaction && event.getContent()?.[Redaction.Reason],
 		);
 	}
 
@@ -749,11 +744,11 @@ class TimelineManager {
 	 * Set isDeleted true for all deleted events and apply redaction via SDK
 	 * so Message.vue can determine if deletion was by steward
 	 */
-	private applyIsDeleted(events: TimelineEvent[]) {
-		const room = this.client.getRoom(this.roomId);
+	private applyIsDeleted(events: PHEVENT[]) {
+		const room = useMatrixService().getRoom(this.roomId);
 
 		events.forEach((event) => {
-			const eventId = event.matrixEvent.getId();
+			const eventId = event.id;
 			if (!eventId) {
 				event.isDeleted = false;
 				return;
@@ -764,13 +759,13 @@ class TimelineManager {
 
 			// Use SDK's makeRedacted to properly set unsigned.redacted_because
 			// This allows Message.vue to determine if the event is deleted by a steward
-			if (redactionEvent && room && !event.matrixEvent.isRedacted()) {
-				event.matrixEvent.makeRedacted(redactionEvent.matrixEvent, room);
+			if (redactionEvent && room && !event.isRedacted) {
+				event.markRedacted(redactionEvent, room);
 			}
 		});
 	}
 
-	public getEvents(): TimelineEvent[] {
+	public getEvents(): PHEVENT[] {
 		return this.timelineEvents;
 	}
 
@@ -780,7 +775,7 @@ class TimelineManager {
 	 * Kept temporarily; call sites should be migrated to getEvents() and this
 	 * method removed.
 	 */
-	public getChronologicalTimeline(): TimelineEvent[] {
+	public getChronologicalTimeline(): PHEVENT[] {
 		return this.timelineEvents;
 	}
 
@@ -791,7 +786,7 @@ class TimelineManager {
 		return this._timelineVersion;
 	}
 
-	public getLibraryEvents(): TimelineEvent[] {
+	public getLibraryEvents(): PHEVENT[] {
 		return this.libraryEvents;
 	}
 
@@ -800,7 +795,7 @@ class TimelineManager {
 	 * @param eventId The event ID to remove
 	 */
 	public removeLibraryEvent(eventId: string): void {
-		const index = this.libraryEvents.findIndex((e) => e.matrixEvent.getId() === eventId);
+		const index = this.libraryEvents.findIndex((e) => e.id === eventId);
 		if (index !== -1) {
 			this.libraryEvents.splice(index, 1);
 			this._timelineVersion++;
@@ -813,13 +808,13 @@ class TimelineManager {
 	 * @returns
 	 */
 	private async getEventTimeline(eventId: string): Promise<EventTimeline | null> {
-		const room = this.client?.getRoom(this.roomId ?? undefined);
+		const room = useMatrixService().getRoom(this.roomId);
 		if (!room || !eventId || eventId === '') {
 			return null;
 		}
 		const timelineSet = room.getOrCreateFilteredTimelineSet(this.getMessagesFilter());
 
-		return (await this.client.getEventTimeline(timelineSet, eventId)) ?? null;
+		return (await useMatrixService().getEventTimeline(timelineSet, eventId)) ?? null;
 	}
 
 	/**
@@ -839,9 +834,9 @@ class TimelineManager {
 
 		while (allVisibleEvents.length < limit && iterations < SystemDefaults.maxPaginationIterations && !reachedEnd) {
 			iterations++;
-			const messagesResponse = await this.client.createMessagesRequest(this.roomId, currentToken, limit, direction, this.MessageFilter);
+			const messagesResponse = await useMatrixService().createMessagesRequest(this.roomId, currentToken, limit, direction, this.MessageFilter);
 
-			const eventMapper = this.client.getEventMapper();
+			const eventMapper = useMatrixService().getEventMapper();
 			const newEvents = messagesResponse.chunk.map((x: IRoomEvent) => eventMapper(x));
 
 			// Filter to visible events and add to collection
@@ -884,10 +879,10 @@ class TimelineManager {
 	 * @param direction - Direction.Forward or Direction.Backward
 	 * @returns
 	 */
-	private ensureListLength(events: TimelineEvent[], newEvents: TimelineEvent[], limit: number, direction: Direction): TimelineEvent[] {
-		const newIds = new Set(newEvents.map((e) => e.matrixEvent.getId()));
+	private ensureListLength(events: PHEVENT[], newEvents: PHEVENT[], limit: number, direction: Direction): PHEVENT[] {
+		const newIds = new Set(newEvents.map((e) => e.id));
 		// Find index of first overlapping event in `events`
-		const overlapIndex = events.findIndex((e) => newIds.has(e.matrixEvent.getId()));
+		const overlapIndex = events.findIndex((e) => newIds.has(e.id));
 		if (overlapIndex === -1) {
 			// No overlap — fallback to slicing from start or end
 			const currentEvents =
@@ -902,17 +897,17 @@ class TimelineManager {
 		}
 
 		// Filter out duplicates
-		const filteredEvents = events.filter((e) => !newIds.has(e.matrixEvent.getId()));
+		const filteredEvents = events.filter((e) => !newIds.has(e.id));
 
 		// Select filler based on direction
-		let currentEvents: TimelineEvent[] = [];
+		let currentEvents: PHEVENT[] = [];
 		if (direction === Direction.Backward) {
 			//if overlapIndex is null, then fill from the back
 			if (overlapIndex > 0) {
 				currentEvents = filteredEvents.slice(0, overlapIndex).slice(-Math.max(0, limit - newEvents.length));
 			} else {
 				currentEvents = filteredEvents.slice(0, overlapIndex).slice(-Math.max(0, limit - newEvents.length));
-				const reversedIndex = [...events].reverse().findIndex((e) => newIds.has(e.matrixEvent.getId()));
+				const reversedIndex = [...events].reverse().findIndex((e) => newIds.has(e.id));
 				const lastOverlapIndex = reversedIndex === -1 ? -1 : events.length - 1 - reversedIndex;
 				currentEvents = filteredEvents.slice(lastOverlapIndex + 1).slice(0, Math.max(0, limit - newEvents.length));
 			}
@@ -937,19 +932,17 @@ class TimelineManager {
 			this._timelineVersion++;
 		} else {
 			// Snapshot timelineEvents IDs before fetching
-			const beforeIds = this.timelineEvents.map((e) => e.matrixEvent.getId()).filter((id): id is string => typeof id === 'string');
+			const beforeIds = this.timelineEvents.map((e) => e.id).filter((id): id is string => typeof id === 'string');
 			const allEvents = await this.performPaginate(direction, limit, timeline);
 
 			// Only take events that are truly new
 			const newOnly = allEvents.filter((e) => !beforeIds.find((x) => x === e.getId()));
 
 			if (newOnly.length > 0) {
-				let newTimeLineEvents = newOnly.map((event) => new TimelineEvent({ matrixEvent: event, roomId: this.roomId }));
+				let newTimeLineEvents = newOnly.map((event) => new PHEVENT({ matrixEvent: event, roomId: this.roomId }));
 
 				// Remove duplicates already in the managed timeline
-				newTimeLineEvents = newTimeLineEvents.filter(
-					(x) => !this.timelineEvents.some((existing) => existing.matrixEvent.getId() === x.matrixEvent.getId()),
-				);
+				newTimeLineEvents = newTimeLineEvents.filter((x) => !this.timelineEvents.some((existing) => existing.id === x.id));
 
 				if (newTimeLineEvents.length > 0) {
 					if (direction === Direction.Backward) {
@@ -981,9 +974,7 @@ class TimelineManager {
 	 * @returns
 	 */
 	public isOldestMessageLoaded(): boolean {
-		return this.paginationState.firstMessageId === undefined
-			? false
-			: this.timelineEvents.some((x) => x.matrixEvent.getId() === this.paginationState.firstMessageId);
+		return this.paginationState.firstMessageId === undefined ? false : this.timelineEvents.some((x) => x.id === this.paginationState.firstMessageId);
 	}
 
 	/**
@@ -991,9 +982,7 @@ class TimelineManager {
 	 * @returns
 	 */
 	public isNewestMessageLoaded(): boolean {
-		return this.paginationState.lastMessageId === undefined
-			? false
-			: this.timelineEvents.some((x) => x.matrixEvent.getId() === this.paginationState.lastMessageId);
+		return this.paginationState.lastMessageId === undefined ? false : this.timelineEvents.some((x) => x.id === this.paginationState.lastMessageId);
 	}
 
 	/**
@@ -1015,7 +1004,7 @@ class TimelineManager {
 	 * @returns Id of the oldest message currently loaded in the timeline, undefined if no messages loaded
 	 */
 	public getTimelineOldestMessageId(): string | undefined {
-		return this.timelineEvents[0]?.matrixEvent.event?.event_id;
+		return this.timelineEvents[0]?.event?.event_id;
 	}
 
 	/**
@@ -1023,26 +1012,16 @@ class TimelineManager {
 	 * @returns Id of the newest message currently loaded in the timeline, undefined if no messages loaded
 	 */
 	public getTimelineNewestMessageId(): string | undefined {
-		return this.timelineEvents[this.timelineEvents.length - 1]?.matrixEvent.getId();
+		return this.timelineEvents[this.timelineEvents.length - 1]?.id;
 	}
 
 	/**
 	 *
 	 * @param eventId eventId to find
-	 * @returns TimelineEvent | undefined
+	 * @returns PHEVENT | undefined
 	 */
-	public findTimelineEventById(eventId: string | undefined): TimelineEvent | undefined {
-		return this.timelineEvents?.find((x) => x.matrixEvent.getId() === eventId);
-	}
-
-	/**
-	 * Tries to find an event in the timeline by its Id
-	 * @param eventId eventId to find
-	 * @returns MatrixEvent | undefined
-	 */
-	public findEventById(eventId: string | undefined): MatrixEvent | undefined {
-		logger.info(`find by eventId ${eventId}...`, { eventId });
-		return this.findTimelineEventById(eventId)?.matrixEvent;
+	public findTimelineEventById(eventId: string | undefined): PHEVENT | undefined {
+		return this.timelineEvents?.find((x) => x.id === eventId);
 	}
 
 	/**

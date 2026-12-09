@@ -31,7 +31,7 @@
 	import filters from '@hub-client/logic/core/filters';
 
 	// Models
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { type TRoomMember } from '@hub-client/models/rooms/TRoomMember';
 
 	// Stores
@@ -39,7 +39,7 @@
 
 	const props = defineProps({
 		room: {
-			type: Room,
+			type: PHRoom,
 			required: true,
 		},
 		members: {

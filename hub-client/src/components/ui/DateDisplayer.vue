@@ -28,7 +28,7 @@
 	const rooms = useRooms();
 
 	function displayDate(): string {
-		if (!rooms.currentRoom?.hasMessages()) return '';
+		if (!rooms.currentRoom?.hasMessages) return '';
 		return formattedTimeInformation(props.eventTimeStamp);
 	}
 </script>

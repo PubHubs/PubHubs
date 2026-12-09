@@ -60,6 +60,8 @@
 	// Models
 	import { QueryParameterKey } from '@hub-client/models/constants';
 
+	import { useMatrixService } from '@hub-client/services/matrix.service';
+
 	import { useContextMenuStore } from '@hub-client/stores/contextMenu.store';
 	import { useDialog } from '@hub-client/stores/dialog';
 	import { type HubInformation } from '@hub-client/stores/hub-settings';
@@ -314,13 +316,13 @@
 		};
 		const upsertPushRule = async (kind: PushRuleKind, ruleId: string, pushrule: IPushRule) => {
 			try {
-				await pubhubs.client.deletePushRule('global', kind, ruleId);
+				await useMatrixService().deletePushRule(kind, ruleId);
 			} catch {
 				logger.warn('Failed to delete push rule', { kind, ruleId });
 			}
 
 			try {
-				await pubhubs.client.addPushRule('global', kind, ruleId, pushrule);
+				await useMatrixService().addPushRule(kind, ruleId, pushrule);
 			} catch (error) {
 				logger.warn('Failed to upsert push rule', { kind, ruleId, error });
 			}

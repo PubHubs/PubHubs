@@ -7,14 +7,13 @@ import {
 	EventType,
 	type Filter,
 	type IStateEvent,
-	type IThreadBundledRelationship,
-	type MatrixClient,
 	MatrixEvent,
-	type Room as MatrixRoom,
 	type RoomMember as MatrixRoomMember,
 	MsgType,
 	NotificationCountType,
 	ReceiptType,
+	type Room,
+	RoomEvent,
 	type Thread,
 } from 'matrix-js-sdk';
 import { type CachedReceipt, type WrappedReceipt } from 'matrix-js-sdk/lib/@types/read_receipts';
@@ -33,10 +32,10 @@ import { mergeStateEvents } from '@hub-client/logic/utils/roomUtils';
 
 // Models
 import { MatrixEventType, Redaction, type RelatedEventsOptions, RelationType } from '@hub-client/models/constants';
+import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 import { type TMessageEvent, type TMessageEventContent } from '@hub-client/models/events/TMessageEvent';
 import { type TTimeoutStateEvent } from '@hub-client/models/events/TTimeoutEvent';
 import { type TYellowCardAcceptedContent, type TYellowCardStateEvent } from '@hub-client/models/events/TYellowCardEvent';
-import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
 import { isVisibleEvent } from '@hub-client/models/events/isVisibleEvent';
 import { type TCurrentEvent } from '@hub-client/models/events/types';
 import RoomMember, { type RoomMemberStateEvent } from '@hub-client/models/rooms/RoomMember';
@@ -46,6 +45,9 @@ import { type StoredUnreadInfo, getStoredUnreadInfo, updateStoredUnreadInfo } fr
 import type TRoomThread from '@hub-client/models/thread/RoomThread';
 import { TimelineManager } from '@hub-client/models/timeline/TimelineManager';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
+
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -63,11 +65,12 @@ const BotName = {
  * Our model of a room based on matrix rooms with some added functionality.
  * It uses the matrix-js-sdk's Room class under the hood.
  */
-export default class Room {
-	public matrixRoom: MatrixRoom;
+export default class PHRoom {
+	// ! Always keep matrixRoom private
+	private matrixRoom: Room;
 
 	// keep track of 'removed' rooms that are not synced yet.
-	private hidden: boolean;
+	public isHidden: boolean = false;
 
 	// Threads/Events, public for vue reactivity
 	public currentThreadId: string | undefined = undefined;
@@ -90,8 +93,8 @@ export default class Room {
 
 	// Keep track of first visible message on screen with eventId and its timestamp.
 	// This is used for observing (or detecting) first and last visible message on viewport.
-	private firstVisibleTimeStamp: number;
-	private firstVisibleEventId: string;
+	public firstVisibleTimeStamp: number = 0;
+	public firstVisibleEventId: string = '';
 	private lastVisibleTimeStamp: number;
 	private lastVisibleEventId: string;
 
@@ -106,64 +109,59 @@ export default class Room {
 
 	private roomMembers: Map<string, RoomMember> = new Map();
 
-	private stateEvents: IStateEvent[];
+	private _stateEvents: IStateEvent[];
 
-	constructor(matrixRoom: MatrixRoom);
-	constructor(matrixRoom: MatrixRoom, roomType: string, stateEvents: IStateEvent[]);
-	constructor(matrixRoom: MatrixRoom, roomType?: string, stateEvents?: IStateEvent[]) {
+	constructor(matrixRoom: Room);
+	constructor(matrixRoom: Room, roomType: string, stateEvents: IStateEvent[]);
+	constructor(matrixRoom: Room, roomType?: string, stateEvents?: IStateEvent[]) {
 		logger.debug(`Roomclass Constructor `, {
 			roomId: matrixRoom.roomId,
 		});
 
 		this.matrixRoom = matrixRoom;
-		this.hidden = false;
-
-		this.firstVisibleEventId = '';
-		this.firstVisibleTimeStamp = 0;
-
 		this.lastVisibleEventId = '';
 		this.lastVisibleTimeStamp = 0;
 
 		this.roomType = roomType ?? '';
 
 		// TODO Sliding Sync: Should not simply assign, but look per item if already present and then modify or add
-		this.stateEvents = stateEvents ?? [];
+		this._stateEvents = stateEvents ?? [];
 
 		this.pubhubsStore = usePubhubsStore();
 		this.matrixFiles = useMatrixFiles();
 
-		this.timelineManager = new TimelineManager(this.matrixRoom.roomId, this.matrixRoom.client as MatrixClient);
+		this.timelineManager = new TimelineManager(this.matrixRoom.roomId);
 		this.matrixRoom.createThreadsTimelineSets(); // using threads we need to create the timeline sets for them
 	}
 
-	public isPrivateRoom(): boolean {
-		return this.getType() === RoomType.PH_MESSAGES_DM;
+	public get isPrivateRoom(): boolean {
+		return this.type === RoomType.PH_MESSAGES_DM;
 	}
 
-	public isGroupRoom(): boolean {
-		return this.getType() === RoomType.PH_MESSAGES_GROUP;
+	public get isGroupRoom(): boolean {
+		return this.type === RoomType.PH_MESSAGES_GROUP;
 	}
 
-	public isAdminContactRoom(): boolean {
-		return this.getType() === RoomType.PH_MESSAGE_ADMIN_CONTACT;
+	public get isAdminContactRoom(): boolean {
+		return this.type === RoomType.PH_MESSAGE_ADMIN_CONTACT;
 	}
 
-	public isStewardContactRoom(): boolean {
-		return this.getType() === RoomType.PH_MESSAGE_STEWARD_CONTACT;
+	public get isStewardContactRoom(): boolean {
+		return this.type === RoomType.PH_MESSAGE_STEWARD_CONTACT;
 	}
 
-	public isSecuredRoom(): boolean {
-		return this.getType() === RoomType.PH_MESSAGES_RESTRICTED;
+	public get isSecuredRoom(): boolean {
+		return this.type === RoomType.PH_MESSAGES_RESTRICTED;
 	}
 
-	public isForumRoom(): boolean {
+	public get isForumRoom(): boolean {
 		const settings = useSettings();
 		if (!settings.isFeatureEnabled(FeatureFlag.forumRooms)) return false;
-		return this.getType() === RoomType.PH_FORUM_ROOM;
+		return this.type === RoomType.PH_FORUM_ROOM;
 	}
 
-	public isDirectMessageRoom(): boolean {
-		return this.isPrivateRoom() || this.isAdminContactRoom() || this.isStewardContactRoom() || this.isGroupRoom();
+	public get isDirectMessageRoom(): boolean {
+		return this.isPrivateRoom || this.isAdminContactRoom || this.isStewardContactRoom || this.isGroupRoom;
 	}
 
 	// #region getters and setters
@@ -181,28 +179,12 @@ export default class Room {
 		this.matrixRoom.name = name;
 	}
 
-	public setHidden(hiddenState: boolean) {
-		this.hidden = hiddenState;
-	}
-
-	public isHidden(): boolean {
-		return this.hidden;
-	}
-
-	public setFirstVisibleTimeStamp(visibleTimeStamp: number) {
-		this.firstVisibleTimeStamp = visibleTimeStamp;
-	}
-
 	public setLastVisibleTimeStamp(visibleTimeStamp: number, threadRootId: string | undefined = undefined) {
 		if (threadRootId) {
 			this.threadLastVisibleTimeStamp[threadRootId] = visibleTimeStamp;
 		} else {
 			this.lastVisibleTimeStamp = visibleTimeStamp;
 		}
-	}
-
-	public setFirstVisibleEventId(visibleEventId: string) {
-		this.firstVisibleEventId = visibleEventId;
 	}
 
 	public setLastVisibleEventId(visibleEventId: string, threadRootId: string | undefined = undefined) {
@@ -213,24 +195,12 @@ export default class Room {
 		}
 	}
 
-	public setCurrentEvent(event: TCurrentEvent | undefined) {
-		this.currentEvent = event;
+	public get stateEvents(): IStateEvent[] {
+		return this._stateEvents;
 	}
 
-	public setStateEvents(stateEvents: IStateEvent[] | undefined) {
-		this.stateEvents = stateEvents ?? [];
-	}
-
-	public getStateEvents(): IStateEvent[] {
-		return this.stateEvents;
-	}
-
-	public getFirstVisibleEventId(): string {
-		return this.firstVisibleEventId;
-	}
-
-	public getFirstVisibleTimeStamp(): number {
-		return this.firstVisibleTimeStamp;
+	public set stateEvents(stateEvents: IStateEvent[] | undefined) {
+		this._stateEvents = stateEvents ?? [];
 	}
 
 	public getLastVisibleEventId(threadRootId: string | undefined = undefined): string {
@@ -241,8 +211,10 @@ export default class Room {
 		return threadRootId ? (this.threadLastVisibleTimeStamp[threadRootId] ?? 0) : this.lastVisibleTimeStamp;
 	}
 
-	public getCurrentEvent() {
-		return this.currentEvent;
+	/** Keeps the previous event id when the new event has none yet. */
+	public setFirstVisibleEvent(eventId: string | undefined, timeStamp: number) {
+		if (eventId) this.firstVisibleEventId = eventId;
+		this.firstVisibleTimeStamp = timeStamp;
 	}
 
 	public resetFirstVisibleEvent() {
@@ -265,15 +237,21 @@ export default class Room {
 		return powerLevelOf(this.getPowerLevelsContent(), userId);
 	}
 
-	public getType(): string | undefined {
+	public get type(): string | undefined {
 		return this.matrixRoom.getType() || this.roomType;
 	}
 
-	public getCreator(): string | null {
+	public get creator(): string | null {
 		return this.matrixRoom.getCreator();
 	}
 
-	public getTopic(): string {
+	/** Falls back to 0 when the create event is not loaded yet. */
+	public get createdTimestamp(): number {
+		const createEvent = this.matrixRoom.getLiveTimeline().getState(EventTimeline.FORWARDS)?.getStateEvents(EventType.RoomCreate, '');
+		return createEvent?.event?.origin_server_ts ?? 0;
+	}
+
+	public get topic(): string {
 		const timeline = this.matrixRoom.getLiveTimeline();
 		let topic = '';
 		if (timeline !== undefined) {
@@ -341,9 +319,21 @@ export default class Room {
 	 * The warning the current user has acknowledged in this room, from their own room account data.
 	 * Not reactive: callers should re-read on RoomEvent.AccountData.
 	 */
-	public getAcceptedYellowCard(): TYellowCardAcceptedContent | undefined {
+	public get acceptedYellowCard(): TYellowCardAcceptedContent | undefined {
 		const event = this.matrixRoom.getAccountData(MatrixEventType.YellowCardAccepted);
 		return event?.getContent() as TYellowCardAcceptedContent | undefined;
+	}
+
+	/**
+	 * Calls listener when room account data of the given type arrives.
+	 * @returns function that stops listening
+	 */
+	public onAccountData(type: string, listener: () => void): () => void {
+		const handler = (event: MatrixEvent) => {
+			if (event.getType() === type) listener();
+		};
+		this.matrixRoom.on(RoomEvent.AccountData, handler);
+		return () => this.matrixRoom.off(RoomEvent.AccountData, handler);
 	}
 
 	/**
@@ -365,6 +355,16 @@ export default class Room {
 		return roomMember;
 	}
 
+	/** All members regardless of membership, including those who left. */
+	public getMembers(): TRoomMember[] {
+		return this.matrixRoom.getMembers();
+	}
+
+	/** From the live client state; unlike getStateJoinedMembersIds this does not wait for sliding sync. */
+	public getJoinedMembersIds(): string[] {
+		return this.matrixRoom.getJoinedMembers().map((member) => member.userId);
+	}
+
 	public getOtherInviteMembers(): TRoomMember[] {
 		return this.getOtherMembers(this.matrixRoom.getMembersWithMembership('invite'));
 	}
@@ -379,7 +379,7 @@ export default class Room {
 	}
 
 	private getOtherMembers(baseMembers: TRoomMember[]): TRoomMember[] {
-		const currentUserId = this.matrixRoom.client.getUserId() || '';
+		const currentUserId = useMatrixService().userId || '';
 		return baseMembers.filter((member) => member.userId !== currentUserId && !Object.values(BotName).includes(currentUserId));
 	}
 
@@ -440,11 +440,11 @@ export default class Room {
 
 	// #region events
 
-	public hasEvents(): boolean {
+	public get hasEvents(): boolean {
 		return this.matrixRoom.getLiveTimeline().getEvents().length > 0;
 	}
 
-	public hasMessages(): boolean {
+	public get hasMessages(): boolean {
 		return this.timelineManager.getEvents().length > 0;
 	}
 
@@ -491,7 +491,7 @@ export default class Room {
 		}
 
 		// If reactEvent exists, delete it with the message.
-		const reactEventId = this.getReactionEvent(event.event_id) ? this.getReactionEvent(event.event_id).pop()?.getId() : undefined;
+		const reactEventId = this.getReactionEvent(event.event_id) ? this.getReactionEvent(event.event_id).pop()?.id : undefined;
 
 		// FIXME: Typing error
 		const threadIdToDelete = isThreadRoot ? event.event_id : threadId;
@@ -531,7 +531,7 @@ export default class Room {
 	}
 
 	public unreadState(): UnreadState {
-		return Room.unreadState(this.matrixRoom, this);
+		return PHRoom.unreadState(this.matrixRoom, this);
 	}
 
 	/**
@@ -541,8 +541,8 @@ export default class Room {
 	 * that may pre-date the sliding sync window (e.g. when invisible events
 	 * have saturated the live timeline).
 	 */
-	static unreadState(matrixRoom: MatrixRoom, projectRoom?: Room): UnreadState {
-		const userId = matrixRoom.client.getUserId();
+	static unreadState(matrixRoom: Room, projectRoom?: PHRoom): UnreadState {
+		const userId = useMatrixService().userId;
 		if (!userId) return 'read';
 
 		const roomId = matrixRoom.roomId;
@@ -575,9 +575,9 @@ export default class Room {
 		// sync window. Live's visible events should be a subset of TM's, so
 		// TM's last visible should never be older than live's — warn if it is.
 		if (projectRoom) {
-			const tmEvents = projectRoom.getLiveTimelineEvents();
+			const tmEvents = projectRoom.liveTimelineEvents;
 			if (tmEvents.length > 0) {
-				const tmLastVisibleTs = tmEvents[tmEvents.length - 1].getTs();
+				const tmLastVisibleTs = tmEvents[tmEvents.length - 1].timestamp;
 				if (lastVisibleTs !== undefined && tmLastVisibleTs < lastVisibleTs) {
 					logger.warn('TimelineManager missing visible event present in live timeline', {
 						roomId,
@@ -604,19 +604,16 @@ export default class Room {
 	// Everything that happens on the live timeline, for tracking new messages
 	// The liveTimeline contains all events and reflects the current state
 
-	public getUnfilteredTimelineSet(): EventTimelineSet {
+	public get unfilteredTimelineSet(): EventTimelineSet {
 		return this.matrixRoom.getUnfilteredTimelineSet();
 	}
 
-	public getLiveTimelineEvents(): MatrixEvent[] {
-		return this.timelineManager.getEvents().map((x) => x.matrixEvent);
+	public get liveTimelineEvents(): PHEVENT[] {
+		return this.timelineManager.getEvents();
 	}
 
-	public getLiveTimelineNewestEvent(): MatrixEvent | undefined {
-		return this.timelineManager
-			.getEvents()
-			.map((x) => x.matrixEvent)
-			.at(-1);
+	public get liveTimelineNewestEvent(): PHEVENT | undefined {
+		return this.timelineManager.getEvents().at(-1);
 	}
 
 	/**Select the latest voting event per user and voting option -> schedulers
@@ -625,13 +622,11 @@ export default class Room {
 	 * @param eventId
 	 * @returns array of latest voting events per user and voting option (scheduler) or per user (poll)
 	 */
-	public filterRoomWidgetRelatedEvents(votingWidgetType: string, eventId: string): MatrixEvent[] {
-		const relatedTimeleineEvents = this.timelineManager.getRelatedEvents(eventId);
-		if (!relatedTimeleineEvents) {
+	public filterRoomWidgetRelatedEvents(votingWidgetType: string, eventId: string): PHEVENT[] {
+		const relatedEvents = this.timelineManager.getRelatedEvents(eventId);
+		if (!relatedEvents) {
 			return [];
 		}
-
-		const relatedEvents = relatedTimeleineEvents.map((x) => x.matrixEvent);
 
 		// Split into votes and non-votes.
 		// Non-vote events (pick_option, close) are returned alongside votes
@@ -646,19 +641,19 @@ export default class Room {
 				votes.reduce(
 					(acc, event) => {
 						const optionId = event.getContent()?.optionId;
-						const userId = event.getSender();
+						const userId = event.sender;
 						if (!acc[optionId]) {
 							acc[optionId] = [];
 						}
-						const existingIndex = acc[optionId].findIndex((e: MatrixEvent) => e.getSender() === userId);
+						const existingIndex = acc[optionId].findIndex((e: PHEVENT) => e.sender === userId);
 						if (existingIndex === -1) {
 							acc[optionId].push(event);
-						} else if ((acc[optionId][existingIndex].getTs() ?? 0) < (event.getTs() ?? 0)) {
+						} else if ((acc[optionId][existingIndex].timestamp ?? 0) < (event.timestamp ?? 0)) {
 							acc[optionId][existingIndex] = event;
 						}
 						return acc;
 					},
-					{} as Record<string, MatrixEvent[]>,
+					{} as Record<string, PHEVENT[]>,
 				),
 			).flat();
 			return [...dedupedVotes, ...nonVotes];
@@ -667,20 +662,20 @@ export default class Room {
 			const dedupedVotes = Object.values(
 				votes.reduce(
 					(acc, event) => {
-						const userId = event.getSender();
-						if (userId && (!acc[userId] || (acc[userId].getTs() ?? 0) < (event.getTs() ?? 0))) {
+						const userId = event.sender;
+						if (userId && (!acc[userId] || (acc[userId].timestamp ?? 0) < (event.timestamp ?? 0))) {
 							acc[userId] = event;
 						}
 						return acc;
 					},
-					{} as Record<string, MatrixEvent>,
+					{} as Record<string, PHEVENT>,
 				),
 			);
 			return [...dedupedVotes, ...nonVotes];
 		}
 	}
 
-	public getRelatedEvents(eventId: string): TimelineEvent[] {
+	public getRelatedEvents(eventId: string): PHEVENT[] {
 		return this.timelineManager.getRelatedEvents(eventId);
 	}
 
@@ -704,15 +699,15 @@ export default class Room {
 		return this.timelineManager.getVerifications(eventId);
 	}
 
-	public getRelatedEventsByType(eventId: string, options: RelatedEventsOptions = {}): TimelineEvent[] {
+	public getRelatedEventsByType(eventId: string, options: RelatedEventsOptions = {}): PHEVENT[] {
 		return this.timelineManager.getRelatedEventsByType(eventId, options);
 	}
 
-	public getReactEventsFromTimeLine(): MatrixEvent[] {
-		return this.getLiveTimelineEvents().filter((event) => event.getType() === EventType.Reaction);
+	public getReactEventsFromTimeLine(): PHEVENT[] {
+		return this.liveTimelineEvents.filter((event) => event.type === EventType.Reaction);
 	}
 
-	public getLivetimelineLength(): number {
+	public get liveTimelineLength(): number {
 		return this.matrixRoom.getLiveTimeline().getEvents().length;
 	}
 
@@ -812,9 +807,9 @@ export default class Room {
 			const currentEvents = this.timelineManager.getEvents();
 
 			// get the visible other threads by checking on the id and add the events
-			const visibleOtherThreads = currentEvents.filter((x) => otherThreadEventIds.has(x.matrixEvent.getId()));
+			const visibleOtherThreads = currentEvents.filter((x) => otherThreadEventIds.has(x.id));
 			visibleOtherThreads.forEach((event) => {
-				const eventId = event.matrixEvent.getId();
+				const eventId = event.id;
 				if (eventId) {
 					event.thread.setMatrixThread(this.getOrCreateMatrixThread(eventId));
 
@@ -837,18 +832,18 @@ export default class Room {
 					this.timelineReady = true;
 				}
 				if (scrollToEventId) {
-					this.setCurrentEvent({ eventId: scrollToEventId });
+					this.currentEvent = { eventId: scrollToEventId };
 				}
 				// Seed reply counts from server-bundled m.thread data, for threads this client has not
 				// opened yet. Once a thread is loaded, TRoomThread owns the count: it excludes deleted
 				// replies, which the bundled count still includes, so seeding over it would revive them.
 				const roomsStore = useRooms();
 				for (const event of this.timelineManager.getEvents()) {
-					const eventId = event.matrixEvent.getId();
+					const eventId = event.id;
 					if (!eventId || roomsStore.threadLengths[this.roomId]?.[eventId] !== undefined) continue;
-					const bundled = event.matrixEvent.getServerAggregatedRelation<IThreadBundledRelationship>('m.thread');
-					if (bundled?.count != null) {
-						roomsStore.setThreadLength(this.roomId, eventId, bundled.count);
+					const bundledCount = event.bundledThreadCount;
+					if (bundledCount != null) {
+						roomsStore.setThreadLength(this.roomId, eventId, bundledCount);
 					}
 				}
 			})
@@ -859,25 +854,25 @@ export default class Room {
 			});
 	}
 
-	public getTimeline(): TimelineEvent[] {
+	public get timeline(): PHEVENT[] {
 		return this.timelineManager.getEvents();
 	}
 
 	/**
 	 * Returns timeline events sorted chronologically (oldest first)
 	 */
-	public getChronologicalTimeline(): TimelineEvent[] {
+	public get chronologicalTimeline(): PHEVENT[] {
 		return this.timelineManager.getChronologicalTimeline();
 	}
 
 	/**
 	 * Returns the timeline version counter
 	 */
-	public getTimelineVersion(): number {
+	public get timelineVersion(): number {
 		return this.timelineManager.getTimelineVersion();
 	}
 
-	public getLibraryTimeline(): TimelineEvent[] {
+	public get libraryTimeline(): PHEVENT[] {
 		return this.timelineManager.getLibraryEvents();
 	}
 
@@ -889,11 +884,11 @@ export default class Room {
 	 *
 	 * @returns The newest message event id in the default timeline
 	 */
-	public getTimelineNewestMessageEventId(): string | undefined {
+	public get timelineNewestMessageEventId(): string | undefined {
 		return this.timelineManager?.getTimelineNewestMessageId();
 	}
 
-	public getMessagesFilter(): Filter {
+	public get messagesFilter(): Filter {
 		return this.timelineManager?.getMessagesFilter();
 	}
 
@@ -904,12 +899,8 @@ export default class Room {
 		await this.timelineManager?.loadToEvent(currentEvent);
 	}
 
-	public findTimelinEventById(eventId: string): TimelineEvent | undefined {
+	public findEventById(eventId: string | undefined): PHEVENT | undefined {
 		return this.timelineManager?.findTimelineEventById(eventId);
-	}
-
-	public findEventById(eventId: string | undefined): MatrixEvent | undefined {
-		return this.timelineManager?.findEventById(eventId);
 	}
 
 	public async paginate(direction: Direction, limit: number, fromEventId: string) {
@@ -948,19 +939,19 @@ export default class Room {
 		return this.timelineManager.isVisibleEvent(event.event);
 	}
 
-	public getRoomOldestMessageId(): string | undefined {
+	public get roomOldestMessageId(): string | undefined {
 		return this.timelineManager?.getRoomOldestMessageId();
 	}
 
-	public getRoomNewestMessageId(): string | undefined {
+	public get roomNewestMessageId(): string | undefined {
 		return this.timelineManager?.getRoomNewestMessageId();
 	}
 
-	public getTimelineOldestMessageId(): string | undefined {
+	public get timelineOldestMessageId(): string | undefined {
 		return this.timelineManager?.getTimelineOldestMessageId();
 	}
 
-	public getTimelineNewestMessageId(): string | undefined {
+	public get timelineNewestMessageId(): string | undefined {
 		return this.timelineManager?.getTimelineNewestMessageId();
 	}
 
@@ -987,26 +978,23 @@ export default class Room {
 	}
 
 	public createMatrixThread(eventId: string): Thread {
-		return this.matrixRoom.createThread(eventId, this.findEventById(eventId), undefined, true);
+		const root = this.findEventById(eventId);
+		return root ? root.createMatrixThread(this.matrixRoom) : this.matrixRoom.createThread(eventId, undefined, undefined, true);
 	}
 
 	public getOrCreateMatrixThread(eventId: string) {
 		return this.getMatrixThread(eventId) ?? this.createMatrixThread(eventId);
 	}
 
-	public async getCurrentThreadEvents(): Promise<TimelineEvent[]> {
+	public async getCurrentThreadEvents(): Promise<PHEVENT[]> {
 		return (await this.getCurrentThread()?.getEvents()) ?? [];
 	}
 
-	public getCurrentThreadLength() {
+	public get currentThreadLength(): number {
 		return this.getCurrentThread()?.length ?? 0;
 	}
 
-	public getCurrentThreadId(): string | undefined {
-		return this.currentThreadId;
-	}
-
-	public getCurrentThreadRoot(): TimelineEvent | undefined {
+	public getCurrentThreadRoot(): PHEVENT | undefined {
 		return this.timelineManager.findTimelineEventById(this.currentThreadId);
 	}
 
@@ -1038,7 +1026,7 @@ export default class Room {
 		return undefined;
 	}
 
-	public getRoomMembers(): number {
+	public get memberCount(): number {
 		return this.matrixRoom.getMembers().length;
 	}
 
@@ -1047,7 +1035,7 @@ export default class Room {
 	// #region VideoCall
 
 	public getMatrixRTCSession(): MatrixRTCSession {
-		return this.matrixRoom.client.matrixRTC.getRoomSession(this.matrixRoom);
+		return useMatrixService().getRoomSession(this.matrixRoom);
 	}
 
 	//TODO maybe move to pubhubsstore
@@ -1079,12 +1067,8 @@ export default class Room {
 		}
 	}
 
-	public hasActiveCall(): boolean {
-		return this.callActive;
-	}
-
-	public getLastVideoCallTimeLineEvent(): MatrixEvent | undefined {
-		const timeline = this.getLiveTimelineEvents();
+	public getLastVideoCallTimeLineEvent(): PHEVENT | undefined {
+		const timeline = this.liveTimelineEvents;
 
 		const lastVideoCallMessage = timeline.findLast(
 			(e) => e.event.content?.msgtype === PubHubsMgType.VideoCall && e.event.content?.videocallstate === VideocallStateType.Started,

@@ -41,7 +41,7 @@
 			<div class="text-on-surface-dim gap-y-050 ml-auto flex flex-wrap items-center gap-x-100">
 				<ForumVote
 					:room="room"
-					:event-id="event.matrixEvent.getId()!"
+					:event-id="event.id!"
 				/>
 				<span class="gap-050 inline-flex items-center">
 					<Icon
@@ -78,8 +78,8 @@
 	import Avatar from '@hub-client/components/ui/Avatar.vue';
 
 	// Models
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
-	import type Room from '@hub-client/models/rooms/Room';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import { useRooms } from '@hub-client/stores/rooms';
@@ -87,8 +87,8 @@
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		event: TimelineEvent;
-		room: Room;
+		event: PHEVENT;
+		room: PHRoom;
 	}>();
 
 	const router = useRouter();
@@ -99,25 +99,25 @@
 	const isMobile = computed(() => settings.isMobileState);
 
 	function openPost() {
-		router.push({ name: 'room', params: { id: props.room.roomId, topicId: props.event.matrixEvent.event.event_id } });
+		router.push({ name: 'room', params: { id: props.room.roomId, topicId: props.event.event.event_id } });
 	}
 
-	const sender = computed(() => props.event.matrixEvent.getSender()!);
-	const title = computed(() => props.event.matrixEvent.event.content?.body ?? '');
-	const createdTimestamp = computed(() => props.event.matrixEvent.getTs());
+	const sender = computed(() => props.event.sender!);
+	const title = computed(() => props.event.event.content?.body ?? '');
+	const createdTimestamp = computed(() => props.event.timestamp);
 
 	const lastActivityTimestamp = computed(() => {
 		// Not reactive by itself; depend on threadLengths so the card updates when a comment arrives
-		void rooms.threadLengths[props.room.roomId]?.[props.event.matrixEvent.getId()!];
+		void rooms.threadLengths[props.room.roomId]?.[props.event.id!];
 		return props.event.latestThreadEventTimestamp;
 	});
 
 	const description = computed(() => {
-		const content = props.event.matrixEvent.event.content;
+		const content = props.event.event.content;
 		return content?.ph_topic_body ?? content?.description ?? '';
 	});
 
 	const nrOfComments = computed(() => {
-		return rooms.threadLengths[props.room.roomId]?.[props.event.matrixEvent.getId()!] ?? 0;
+		return rooms.threadLengths[props.room.roomId]?.[props.event.id!] ?? 0;
 	});
 </script>

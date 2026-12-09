@@ -249,11 +249,13 @@
 	import { BlobManager } from '@hub-client/logic/core/blobManager';
 	import filters from '@hub-client/logic/core/filters';
 
+	import { useMatrixService } from '@hub-client/services/matrix.service';
+
 	// Stores
 	import { useDialog } from '@hub-client/stores/dialog';
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useRooms } from '@hub-client/stores/rooms';
-	import { type User, useUser } from '@hub-client/stores/user';
+	import { type PHUser, useUser } from '@hub-client/stores/user';
 
 	defineProps({
 		isMobile: {
@@ -264,6 +266,7 @@
 	const emit = defineEmits(['close']);
 	const { t } = useI18n();
 	const pubhubs = usePubhubsStore();
+	const matrixService = useMatrixService();
 	const userStore = useUser();
 	const rooms = useRooms();
 	const dm = useDirectMessage();
@@ -304,7 +307,7 @@
 
 	// Categorize users based on first letter and apply filter
 	const categorizedUsers = computed(() => {
-		const categories: { [key: string]: User[] } = {};
+		const categories: { [key: string]: PHUser[] } = {};
 
 		// Get the base users and filter them
 		const baseUsers =
@@ -322,7 +325,7 @@
 			if (!categories[firstLetter]) {
 				categories[firstLetter] = [];
 			}
-			categories[firstLetter].push(user as User);
+			categories[firstLetter].push(user as PHUser);
 		});
 
 		// Sort on first letter of username: A-Z, 0-9, @
@@ -333,7 +336,7 @@
 		};
 		return Object.keys(categories)
 			.sort((a, b) => categoryOrder(a) - categoryOrder(b) || a.localeCompare(b))
-			.map((key) => [key, categories[key]!] as [string, User[]]);
+			.map((key) => [key, categories[key]!] as [string, PHUser[]]);
 	});
 
 	async function handleAdminContact() {
@@ -370,7 +373,7 @@
 		hideAvatarPreview.value = true;
 	}
 
-	function userDisplayLabel(user: User): string {
+	function userDisplayLabel(user: PHUser): string {
 		return user.displayName || filters.extractPseudonym(user.userId);
 	}
 
@@ -379,7 +382,7 @@
 		return displayName[0].toLowerCase() !== displayName[0].toUpperCase(); // // so a-z, A-Z, but also Ä, é, ç etc.
 	}
 
-	function toggleUserSelection(user: User) {
+	function toggleUserSelection(user: PHUser) {
 		if (groupPanel.value) {
 			const index = selectedUsers.value.indexOf(user.userId); // Check for userId
 			if (index > -1) {
@@ -446,7 +449,7 @@
 	}
 
 	async function setRoomName(roomId: string, roomName: string) {
-		await pubhubs.client.setRoomName(roomId, roomName);
+		await matrixService.setRoomName(roomId, roomName);
 		rooms.setRoomListName(roomId, roomName);
 	}
 </script>

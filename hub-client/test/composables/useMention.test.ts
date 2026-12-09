@@ -20,6 +20,7 @@
  * `#room~roomId~` tokens.
  */
 // Packages
+import { type MatrixClient } from 'matrix-js-sdk';
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, test } from 'vitest';
 
@@ -28,6 +29,9 @@ import { useMentionsDisplay } from '@hub-client/composables/mention-display.comp
 
 // Model
 import { type MentionMatch } from '@hub-client/models/components/TMessage';
+
+// Services
+import { initMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { useRooms } from '@hub-client/stores/rooms';
@@ -113,6 +117,7 @@ const expectedSegment4 = [
 
 describe('useMentions', () => {
 	setActivePinia(createPinia());
+	initMatrixService({ getUser: () => null } as unknown as MatrixClient);
 	// Need a valid roomId to link to
 	useRooms().publicRooms = [{ room_id: '!ZXaxkYUwdQwHiPwvyA:testhub.matrix.host', name: 'test' }];
 	const mentionComposable = useMentionsDisplay();

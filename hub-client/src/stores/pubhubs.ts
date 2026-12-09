@@ -6,18 +6,14 @@ import {
 	type ICreateRoomOpts,
 	type ISearchResults,
 	type ISendEventResponse,
-	type MatrixClient,
 	MatrixError,
-	type MatrixEvent,
 	type Room as MatrixRoom,
 	type User as MatrixUser,
-	Method,
 	MsgType,
 } from 'matrix-js-sdk';
 import { Preset, Visibility } from 'matrix-js-sdk/lib/@types/partials';
-import { ReceiptType } from 'matrix-js-sdk/lib/@types/read_receipts';
 import { type RoomPowerLevelsEventContent } from 'matrix-js-sdk/lib/@types/state_events';
-import { type RoomMessageEventContent, type TimelineEvents } from 'matrix-js-sdk/lib/types';
+import { type RoomMessageEventContent } from 'matrix-js-sdk/lib/types';
 import { defineStore } from 'pinia';
 import { watch } from 'vue';
 
@@ -62,9 +58,12 @@ import {
 	type TVotingWidgetVote,
 } from '@hub-client/models/events/voting/TVotingMessageEvent';
 import { type Poll, type Scheduler } from '@hub-client/models/events/voting/VotingTypes';
-import type Room from '@hub-client/models/rooms/Room';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 import { type RoomListRoom, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { type TSearchParameters } from '@hub-client/models/search/TSearch';
+
+// Services
+import { hasMatrixService, useMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { useConnection } from '@hub-client/stores/connection';
@@ -81,7 +80,6 @@ const publicRoomsLoading: { current: Promise<TPublicRoom[]> | null } = { current
 const usePubhubsStore = defineStore('pubhubs', {
 	state: () => ({
 		Auth: new Authentication(),
-		client: {} as MatrixClient,
 		publicRooms: [] as TPublicRoom[],
 		lastPublicCheck: 0,
 		e2eeAvailable: false,
@@ -90,11 +88,6 @@ const usePubhubsStore = defineStore('pubhubs', {
 	getters: {
 		getBaseUrl(state) {
 			return state.Auth.getBaseUrl();
-		},
-
-		// To get user Id for any user. This can be useful for getting user Id for admin when working with admin
-		getUserId(state) {
-			return state.client.getUserId();
 		},
 	},
 
@@ -114,20 +107,19 @@ const usePubhubsStore = defineStore('pubhubs', {
 			try {
 				// Crypto must start before sync; the unread-only miniclient never joins calls, so it skips it.
 				const _client = await this.Auth.login({ withCrypto: !options.unreadOnly });
+				if (!_client) throw new Error('Matrix client base URL does not match this hub');
 				this.e2eeAvailable = this.Auth.e2eeAvailable;
 
 				logger.debug('PubHubs.logged in (X) - started client');
-				this.client = _client as MatrixClient;
-
 				const user = useUser();
-				user.setClient(_client as MatrixClient);
-
 				const { init, startSync } = useMatrix();
-				init(_client as MatrixClient);
-				this.watchHubServer(_client as MatrixClient);
+				init(_client);
+				const matrixService = useMatrixService();
+				const baseUrl = matrixService.baseUrl;
+				this.watchHubServer(baseUrl);
 				// Offline, matrix-js-sdk retries its first request (push rules) without any pause, so only
 				// start once the hub server answers. Not awaited: syncing runs in the background.
-				void whenReachable(this.client.baseUrl).then(() => startSync(options.unreadOnly ? SyncProfile.UnreadOnly : SyncProfile.Full));
+				void whenReachable(baseUrl).then(() => startSync(options.unreadOnly ? SyncProfile.UnreadOnly : SyncProfile.Full));
 
 				logger.debug('PubHubs.logged in ()');
 
@@ -139,18 +131,17 @@ const usePubhubsStore = defineStore('pubhubs', {
 					api_matrix.setAccessToken(accessToken);
 
 					if (!options.unreadOnly) {
-						user.fetchIsAdministrator(this.client as MatrixClient);
+						user.fetchIsAdministrator();
 						user.fetchIfUserNeedsConsent();
 						// Checked against the cached answer while the hub was unreachable; check for real now.
-						onReconnect(this.client.baseUrl, () => user.fetchIfUserNeedsConsent().then(() => undefined));
+						onReconnect(baseUrl, () => user.fetchIfUserNeedsConsent().then(() => undefined));
 
 						// Deliberately not awaited. This is two network operations — the profile lookup, and
 						// inside setProfile a download of the user's own avatar — and App.vue keeps the whole
 						// hub UI behind `v-if="setupReady"` until login() resolves. Nothing rendered at that
 						// point needs either; the name and avatar fill in when they arrive.
-						const client = this.client;
 						const loadProfile = () =>
-							client
+							matrixService
 								.getProfileInfo(newUserId)
 								.then((profile) => user.setProfile(profile))
 								.catch((error) => logger.debug('There is no profile information (avatar or displayname) for this user.', { error }));
@@ -159,7 +150,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 						// Likewise the room list, shown in the menu until the first sync is in.
 						void useRooms().restoreRoomList();
 						// Shown from the copy on this device while the hub was unreachable; load it for real now.
-						onReconnect(client.baseUrl, loadProfile);
+						onReconnect(baseUrl, loadProfile);
 					}
 				}
 			} catch (error: unknown) {
@@ -176,8 +167,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 * Keep track of whether this hub's server can be reached (see logic/core/reachability.ts), and
 		 * mirror that in the connection store.
 		 */
-		watchHubServer(client: MatrixClient) {
-			const baseUrl = client.baseUrl;
+		watchHubServer(baseUrl: string) {
 			if (import.meta.env.DEV || useSettings().isNativeDebugApp) installOfflineSimulation();
 			registerProbe(baseUrl, () => trackedFetch(`${baseUrl}/_matrix/client/versions`));
 			const connection = useConnection();
@@ -201,12 +191,12 @@ const usePubhubsStore = defineStore('pubhubs', {
 				return;
 			}
 
-			let matrixRoom = this.client.getRoom(roomId);
+			const matrixService = useMatrixService();
+			let matrixRoom = matrixService.getRoom(roomId);
 			try {
-				matrixRoom ??= await this.client.joinRoom(roomId);
+				// getRoom reads the client's store, so only a joined room still needs storing; joinRoom does that.
+				matrixRoom ??= await matrixService.joinRoom(roomId);
 				if (matrixRoom) {
-					this.client.store.storeRoom(matrixRoom);
-
 					const publicRoomEntry = (await this.getPublicRoomsSafe()).find((r: TPublicRoom) => r.room_id === roomId);
 					const roomName = publicRoomEntry?.name ?? matrixRoom.name ?? undefined;
 
@@ -256,8 +246,8 @@ const usePubhubsStore = defineStore('pubhubs', {
 		// Is the given user a member of the given room?
 		async isUserRoomMember(user_id: string, room_id: string): Promise<boolean> {
 			try {
-				const joinedMembers = await this.client.getJoinedRoomMembers(room_id);
-				return joinedMembers.joined[user_id] !== undefined;
+				const joinedMemberIds = await useMatrixService().getJoinedMemberIds(room_id);
+				return joinedMemberIds.includes(user_id);
 			} catch {
 				// can give error when user is no member and room previews are disabled
 				return false;
@@ -271,7 +261,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 
 			if (!user.isAdministrator) return false;
 
-			const joinedMembers = await this.client.getJoinedRoomMembers(room_id);
+			const joinedMemberIds = await useMatrixService().getJoinedMemberIds(room_id);
 			// Check power level to see if there are users with PL of 100
 			const powerLevelContext = await this.getPowerLevelEventContent(room_id);
 
@@ -283,7 +273,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			const membershipAdmins = usersPL100.map((userId) => rooms.currentRoom?.getMember(userId)?.membership === 'join');
 			const onlyOneAdminInRoom = membershipAdmins.filter(Boolean).length === 1;
 			// If there is only one admin who has joined the room and if he leaves then room will be without administration.
-			if (onlyOneAdminInRoom && Object.keys(joinedMembers.joined).length > 1) return true;
+			if (onlyOneAdminInRoom && joinedMemberIds.length > 1) return true;
 			return false;
 		},
 
@@ -310,7 +300,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 
 		// actual performing of publicRooms API call
 		async performGetAllPublicRooms(force: boolean = false): Promise<TPublicRoom[]> {
-			if (!this.client.publicRooms) {
+			if (!hasMatrixService()) {
 				return [];
 			}
 
@@ -323,7 +313,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 
 			try {
 				const limit = 100; // because we need all the public rooms, limit is set high to limit the number of calls, 100 seems to be the internal matrix API max
-				let publicRoomsResponse = await this.client.publicRooms({ limit: limit });
+				let publicRoomsResponse = await useMatrixService().getPublicRooms(limit);
 				let public_rooms = publicRoomsResponse.chunk;
 
 				// Pagination is bounded: stop when the server repeats a token, returns an empty page, or the page cap is reached.
@@ -334,7 +324,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 						break;
 					}
 					const since = publicRoomsResponse.next_batch;
-					publicRoomsResponse = await this.client.publicRooms({ since, limit });
+					publicRoomsResponse = await useMatrixService().getPublicRooms(limit, since);
 					pages++;
 					public_rooms = public_rooms.concat(publicRoomsResponse.chunk);
 					if (publicRoomsResponse.next_batch === since || publicRoomsResponse.chunk.length === 0) {
@@ -353,11 +343,11 @@ const usePubhubsStore = defineStore('pubhubs', {
 		},
 
 		getAllRooms(): Array<MatrixRoom> {
-			return this.client.getRooms();
+			return useMatrixService().rooms;
 		},
 
 		getRoom(roomId: string): MatrixRoom | null {
-			return this.client.getRoom(roomId);
+			return useMatrixService().getRoom(roomId);
 		},
 
 		/**
@@ -368,19 +358,19 @@ const usePubhubsStore = defineStore('pubhubs', {
 		async getEvent(roomId: string, eventId: string) {
 			// 1. TimelineManager._timelineEvents — applyEdits() has already written any loaded edit into these.
 			const rooms = useRooms();
-			const timelineEvent = rooms.room(roomId)?.findEventById(eventId);
-			if (timelineEvent) return timelineEvent.event;
+			const PHEVENT = rooms.room(roomId)?.findEventById(eventId);
+			if (PHEVENT) return PHEVENT.event;
 
 			// Outside the managed timeline an edit is not necessarily applied yet, so merge the latest known one.
 			// The SDK and the server (MSC3925 bundled aggregation) may know of edits the TimelineManager never loaded.
 			const knownEdit = rooms.room(roomId)?.getLatestEdit(eventId)?.event;
 
 			// 2. Get SDK edits that are not loaded by the timelineManager yet.
-			const cachedEvent = this.client.getRoom(roomId)?.findEventById(eventId);
+			const cachedEvent = useMatrixService().getRoom(roomId)?.findEventById(eventId);
 			if (cachedEvent) return withEdit(cachedEvent.event, knownEdit ?? cachedEvent.replacingEvent()?.event);
 
 			// 3. The server returns the original content, with the latest edit bundled. For if the sdk does not find anything.
-			const fetchedEvent = await this.client.fetchRoomEvent(roomId, eventId);
+			const fetchedEvent = await useMatrixService().fetchRoomEvent(roomId, eventId);
 			const bundledEdit = fetchedEvent.unsigned?.['m.relations']?.[RelationType.Replace] as Partial<TBaseEvent> | undefined;
 			return withEdit(fetchedEvent, knownEdit ?? bundledEdit);
 		},
@@ -394,8 +384,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		async joinRoom(room_id: string, knownRoomType?: string, knownRoomName?: string): Promise<number> {
 			const roomStore = useRooms();
 			try {
-				const matrixRoom = await this.client.joinRoom(room_id);
-				this.client.store.storeRoom(matrixRoom);
+				const matrixRoom = await useMatrixService().joinRoom(room_id);
 				const publicRoomEntry = (await this.getPublicRoomsSafe()).find((r: TPublicRoom) => r.room_id === room_id);
 				const roomType: string = knownRoomType ?? publicRoomEntry?.room_type ?? getRoomType(matrixRoom);
 				const roomName = knownRoomName ?? publicRoomEntry?.name ?? matrixRoom?.name ?? room_id;
@@ -424,19 +413,19 @@ const usePubhubsStore = defineStore('pubhubs', {
 		},
 
 		async invite(room_id: string, user_id: string, reason = undefined) {
-			await this.client.invite(room_id, user_id, reason);
+			await useMatrixService().invite(room_id, user_id, reason);
 		},
 
 		async createRoom(options: ICreateRoomOpts): Promise<{ room_id: string }> {
-			const room = await this.client.createRoom(options);
+			const room = await useMatrixService().createRoom(options);
 			await this.joinRoom(room.room_id, (options.creation_content as Record<string, unknown>)?.type as string | undefined, options.name);
 			return room;
 		},
 
 		getPrivateRoomWithMembers(memberIds: Array<string>, rooms: Array<MatrixRoom>, stewardRoomId: string = ''): boolean | string {
 			for (let index = rooms.length - 1; index >= 0; index--) {
-				const roomId = (rooms[index] as unknown as Room).roomId;
-				const room = this.client.getRoom(roomId);
+				const roomId = (rooms[index] as unknown as PHRoom).roomId;
+				const room = useMatrixService().getRoom(roomId);
 				if (!room) continue;
 				// Consider members who have joined or are invited (not left/banned)
 				const roomMembers = room.getMembers().filter((member) => member.membership === 'join' || member.membership === 'invite');
@@ -486,7 +475,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			// Reuse existing room if user is a member, or join if invited
 			if (existingRoomId !== false && typeof existingRoomId === 'string') {
 				const rooms = useRooms();
-				const existingRoom = this.client.getRoom(existingRoomId);
+				const existingRoom = useMatrixService().getRoom(existingRoomId);
 				const myMembership = existingRoom?.getMember(me.userId)?.membership;
 
 				if (myMembership === 'join') {
@@ -502,7 +491,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 					return { room_id: existingRoomId };
 				} else if (myMembership === 'invite') {
 					// Invited but not joined - accept the invite
-					await this.client.joinRoom(existingRoomId);
+					await useMatrixService().joinRoom(existingRoomId);
 					rooms.setRoomListHidden(existingRoomId, false);
 					return { room_id: existingRoomId };
 				}
@@ -531,25 +520,25 @@ const usePubhubsStore = defineStore('pubhubs', {
 
 		async renameRoom(roomId: string, name: string) {
 			const rooms = useRooms();
-			const response = await this.client.setRoomName(roomId, name);
+			const response = await useMatrixService().setRoomName(roomId, name);
 			rooms.setRoomListName(roomId, name);
 			return response;
 		},
 
 		async setTopic(roomId: string, topic: string) {
-			await this.client.setRoomTopic(roomId, topic);
+			await useMatrixService().setRoomTopic(roomId, topic);
 			this.updateRoom(roomId);
 		},
 
 		async leaveRoom(roomId: string) {
-			await this.client.leave(roomId);
+			await useMatrixService().leaveRoom(roomId);
 			this.updateRoom(roomId, true);
 		},
 
 		/**
 		 * Leaves a DM room. This improves performance by reducing the number of rooms in the client.
 		 */
-		async leaveDMRoom(room: Room | RoomListRoom): Promise<void> {
+		async leaveDMRoom(room: PHRoom | RoomListRoom): Promise<void> {
 			await this.leaveRoom(room.roomId);
 		},
 
@@ -667,10 +656,10 @@ const usePubhubsStore = defineStore('pubhubs', {
 			// console.error('Thread.hasServerSideListSupport: ', Thread.hasServerSideListSupport);
 
 			const threadId = threadRoot?.event_id ?? null;
-			await this.client.sendMessage(roomId, threadId, content as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content, threadId);
 
 			// make room visible for all members if private room
-			if (room?.isPrivateRoom()) {
+			if (room?.isPrivateRoom) {
 				const originalName = room.name;
 				const newName = refreshPrivateRoomName(originalName);
 				if (originalName !== newName) {
@@ -714,7 +703,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				},
 			};
 
-			await this.client.sendMessage(roomId, null, content as unknown as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content);
 		},
 
 		/**
@@ -742,7 +731,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 					event_id: originalEvent.event_id,
 				},
 			};
-			await this.client.sendMessage(roomId, null, content as unknown as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content);
 		},
 
 		/**
@@ -796,7 +785,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				'm.new_content': undefined,
 			};
 			const threadId = threadRoot?.event_id ?? null;
-			await this.client.sendMessage(roomId, threadId, content as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content, threadId);
 		},
 		async addDisclosedMessage(roomId: string, signedMessage: YiviSigningSessionResult, threadRoot: TMessageEvent | undefined) {
 			const content = {
@@ -815,7 +804,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				'm.new_content': undefined,
 			};
 			const threadId = threadRoot?.event_id ?? null;
-			await this.client.sendMessage(roomId, threadId, content as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content, threadId);
 		},
 
 		/**
@@ -824,7 +813,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 * which such a message cannot survive -- see `APIService.sendRoomMessage` for why.
 		 */
 		async sendMessageWithoutLocalEcho(roomId: string, content: object): Promise<void> {
-			await APIService.sendRoomMessage(roomId, content, this.client.makeTxnId());
+			await APIService.sendRoomMessage(roomId, content, useMatrixService().makeTxnId());
 		},
 
 		/**
@@ -833,7 +822,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 * Same reason as `sendMessageWithoutLocalEcho`.
 		 */
 		async sendEventWithoutLocalEcho(roomId: string, eventType: string, content: object): Promise<{ event_id: string }> {
-			return await APIService.sendRoomEvent(roomId, eventType, content, this.client.makeTxnId());
+			return await APIService.sendRoomEvent(roomId, eventType, content, useMatrixService().makeTxnId());
 		},
 
 		async addVisibilityMessage(roomId: string, targetEventId: string, hide: boolean, label?: string) {
@@ -895,8 +884,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				// Sender power level
 				sender: userPL,
 			};
-			// @ts-expect-error -- custom content type not assignable to SDK message type (issue #808)
-			await this.client.sendMessage(roomId, content);
+			await useMatrixService().sendMessage(roomId, content);
 		},
 
 		/**
@@ -916,8 +904,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			if (threadRoot) {
 				this._addRelatesToMessageContent(content as unknown as TTextMessageEventContent, threadRoot, undefined);
 			}
-			// @ts-expect-error -- SDK sendMessage typing does not include custom videocall content shape
-			const response = await this.client.sendMessage(roomId, null, content);
+			const response = await useMatrixService().sendMessage(roomId, content);
 			return response.event_id;
 		},
 
@@ -944,7 +931,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 					event_id: videoCallEventId,
 				},
 			};
-			await this.client.sendMessage(roomId, null, content as unknown as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content);
 		},
 
 		/**
@@ -958,7 +945,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 */
 		async addThreadMessageWithoutLocalEcho(roomId: string, text: string, threadRoot: TMessageEvent): Promise<{ event_id: string }> {
 			const content = await this._constructMessageContent(text, threadRoot, undefined);
-			const txnId = this.client.makeTxnId();
+			const txnId = useMatrixService().makeTxnId();
 			return APIService.sendRoomMessage(roomId, content, txnId);
 		},
 
@@ -975,7 +962,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			(content as unknown as TWhisperMessageEventContent).userPL = userPL;
 			(content as unknown as TWhisperMessageEventContent).whisper_to = whisperToUserId;
 			const threadId = threadRoot?.event_id ?? null;
-			await this.client.sendMessage(roomId, threadId, content as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content, threadId);
 		},
 
 		async addSignedFile(roomId: string, signedFileHash: YiviSigningSessionResult, originalEventId: string | undefined) {
@@ -988,8 +975,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				},
 			};
 			logger.debug('addSignedFile ==>', roomId, content);
-			// @ts-expect-error -- custom event type not in SDK types
-			const result = await this.client.sendEvent(roomId, PubHubsMgType.LibraryFileMessage as unknown as keyof TimelineEvents, content);
+			const result = await useMatrixService().sendEvent(roomId, PubHubsMgType.LibraryFileMessage, content);
 			logger.debug('addSignedFile <==', result);
 		},
 
@@ -1003,8 +989,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 					user_ids: [],
 				},
 			};
-			// @ts-expect-error -- custom event type not in SDK types
-			const result = await this.client.sendEvent(roomId, PubHubsMgType.ForumTopic as unknown as keyof TimelineEvents, content);
+			const result = await useMatrixService().sendEvent(roomId, PubHubsMgType.ForumTopic, content);
 			logger.debug('addForumThread', result);
 		},
 
@@ -1031,7 +1016,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 					event_id: originalEvent.event_id,
 				},
 			};
-			await this.client.sendMessage(roomId, null, content as unknown as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content);
 		},
 
 		/**
@@ -1043,16 +1028,16 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 */
 		async deleteMessage(roomId: string, eventId: string, threadId?: string, reactEventId?: string, customReason?: string) {
 			const defaultReason = threadId ? Redaction.DeletedFromThread : Redaction.Deleted;
-			const reason = { reason: customReason || defaultReason };
-			await this.client.redactEvent(roomId, eventId, undefined, reason);
+			const reason = customReason || defaultReason;
+			await useMatrixService().redactEvent(roomId, eventId, reason);
 
 			if (reactEventId) {
-				await this.client.redactEvent(roomId, reactEventId, undefined, reason);
+				await useMatrixService().redactEvent(roomId, reactEventId, reason);
 			}
 		},
 
 		async deleteLibraryMessage(roomId: string, eventId: string) {
-			await this.client.redactEvent(roomId, eventId, undefined, { reason: Redaction.DeletedFromLibrary });
+			await useMatrixService().redactEvent(roomId, eventId, Redaction.DeletedFromLibrary);
 		},
 
 		async addPoll(roomId: string, poll: Poll) {
@@ -1065,8 +1050,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				type: poll.type,
 				showVotesBeforeVoting: poll.showVotesBeforeVoting,
 			};
-			//@ts-expect-error -- custom content type not assignable to SDK message type
-			await this.client.sendMessage(roomId, content);
+			await useMatrixService().sendMessage(roomId, content);
 		},
 
 		async addScheduler(roomID: string, scheduler: Scheduler) {
@@ -1080,8 +1064,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				type: scheduler.type,
 				showVotesBeforeVoting: scheduler.showVotesBeforeVoting,
 			};
-			//@ts-expect-error -- custom content type not assignable to SDK message type
-			await this.client.sendMessage(roomID, content);
+			await useMatrixService().sendMessage(roomID, content);
 		},
 
 		async addVote(roomId: string, inReplyTo: string, optionId: number, vote: string) {
@@ -1107,8 +1090,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 					key: emoji,
 				},
 			};
-			//@ts-expect-error -- custom content type not assignable to SDK event content type
-			await this.client.sendEvent(roomId, EventType.Reaction, content);
+			await useMatrixService().sendEvent(roomId, EventType.Reaction, content);
 		},
 
 		async closeVotingWidget(roomId: string, inReplyTo: string, user_ids: string[]) {
@@ -1186,23 +1168,18 @@ const usePubhubsStore = defineStore('pubhubs', {
 
 		/**
 		 * Sends receipt to server
-		 * Replaced the client.sendreceipt because the SDK's version uses event.getRoomId() which may be undefined
-		 * @param event event of which to send the receipt
+		 * @param eventId event of which to send the receipt
 		 * @param roomId  the room of the event
 		 * @param threadId the root of the thread the even is in
 		 * @returns void
 		 */
-		async sendPrivateReceipt(event: MatrixEvent, roomId: string, threadId: string | undefined = undefined) {
-			const eventId = event?.getId();
+		async sendPrivateReceipt(eventId: string, roomId: string, threadId: string | undefined = undefined) {
 			if (!eventId || !roomId?.startsWith('!')) {
 				return;
 			}
 
 			try {
-				// Direct API call since SDK's sendReceipt uses event.getRoomId() which may be undefined
-				const path = `/rooms/${encodeURIComponent(roomId)}/receipt/${encodeURIComponent(ReceiptType.ReadPrivate)}/${encodeURIComponent(eventId)}`;
-				const threadIdParameter = threadId ?? 'main';
-				await this.client.http.authedRequest(Method.Post, path, undefined, { thread_id: threadIdParameter });
+				await useMatrixService().sendPrivateReceipt(roomId, eventId, threadId);
 
 				const rooms = useRooms();
 				setTimeout(() => {
@@ -1224,15 +1201,15 @@ const usePubhubsStore = defineStore('pubhubs', {
 				'm.relates_to': undefined,
 			};
 
-			await this.client.sendMessage(roomId, content as RoomMessageEventContent);
+			await useMatrixService().sendMessage(roomId, content);
 		},
 
 		async tryAddFile(eventType: PubHubsMgType, roomId: string, thread: string | null, content: RoomMessageEventContent) {
 			// FileLibrary
 			if (eventType === PubHubsMgType.LibraryFileMessage) {
-				return await this.client.sendEvent(roomId, eventType as unknown as keyof TimelineEvents, content);
+				return await useMatrixService().sendEvent(roomId, eventType, content);
 			} else {
-				return await this.client.sendMessage(roomId, thread, content);
+				return await useMatrixService().sendMessage(roomId, content, thread);
 			}
 		},
 
@@ -1356,8 +1333,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				const rooms = useRooms();
 				rooms.currentRoom?.removeEvent(event.event_id);
 				// Resend
-				// @ts-expect-error -- custom event type not in SDK types
-				await this.client.sendEvent(roomId, type as keyof TimelineEvents, content);
+				await useMatrixService().sendEvent(roomId, type, content);
 			} catch (error) {
 				logger.debug('swallowing resend event error', {
 					error,
@@ -1366,10 +1342,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		},
 
 		async findUsers(term: string): Promise<Array<{ user_id: string; display_name?: string; avatar_url?: string }>> {
-			const response = await this.client.searchUserDirectory({
-				term: term,
-			});
-			return response.results;
+			return await useMatrixService().searchUserDirectory(term);
 		},
 
 		/**
@@ -1378,7 +1351,8 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 * @returns all users of the hub
 		 */
 		getHubUsers(): Array<MatrixUser> {
-			const rooms = this.client.getRooms();
+			const matrixService = useMatrixService();
+			const rooms = matrixService.rooms;
 			if (!rooms) return [];
 
 			const seen = new Set<string>(); // used for deduplication, faster than checking inside the array itself
@@ -1388,7 +1362,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				for (const member of room.getJoinedMembers()) {
 					if (!seen.has(member.userId)) {
 						seen.add(member.userId);
-						const user = member.user ?? this.client.getUser(member.userId);
+						const user = member.user ?? matrixService.getUser(member.userId);
 						if (user) matrixUsers.push(user);
 					}
 				}
@@ -1410,10 +1384,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				return emptySearchResult;
 			}
 
-			return await this.client.searchRoomEvents({
-				term: term,
-				filter: { rooms: [searchParameters.roomId], limit: 100 },
-			});
+			return await useMatrixService().searchRoomEvents(term, searchParameters.roomId);
 		},
 
 		/**
@@ -1423,7 +1394,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 */
 		async backPaginateRoomEventsSearch(searchResponse: ISearchResults) {
 			if (searchResponse?.next_batch) {
-				return this.client.backPaginateRoomEventsSearch(searchResponse);
+				return useMatrixService().backPaginateRoomEventsSearch(searchResponse);
 			}
 			return searchResponse;
 		},
@@ -1462,7 +1433,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 * @returns Returns the room PowerLevel Event Content
 		 */
 		async getPowerLevelEventContent(roomId: string): Promise<RoomPowerLevelsEventContent> {
-			return await this.client.getStateEvent(roomId, 'm.room.power_levels', '');
+			return await useMatrixService().getStateEvent(roomId, EventType.RoomPowerLevels);
 		},
 
 		/**
@@ -1471,15 +1442,15 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 * @returns Sets the power level for the user.
 		 */
 		async setPowerLevelEventContent(roomId: string, newPls: RoomPowerLevelsEventContent): Promise<ISendEventResponse> {
-			return await this.client.sendStateEvent(roomId, EventType.RoomPowerLevels, newPls, '');
+			return await useMatrixService().sendStateEvent(roomId, EventType.RoomPowerLevels, newPls);
 		},
 
 		async setRoomAvatar(roomId: string, url: string) {
-			await this.client.sendStateEvent(roomId, EventType.RoomAvatar, { url: url }, '');
+			await useMatrixService().sendStateEvent(roomId, EventType.RoomAvatar, { url: url });
 		},
 
 		async getRoomAvatar(roomId: string) {
-			return await this.client.getStateEvent(roomId, EventType.RoomAvatar, '');
+			return await useMatrixService().getStateEvent(roomId, EventType.RoomAvatar);
 		},
 		// Room timestamp related functionality
 
@@ -1529,7 +1500,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		/**
 		 * Handles navigation to an existing admin room and invites new admins or remove them based on their admin status.
 		 */
-		async handleExistingAdminRoom(room: Room, adminIds: string[]): Promise<void> {
+		async handleExistingAdminRoom(room: PHRoom, adminIds: string[]): Promise<void> {
 			const roomId = room.roomId;
 			const newAdminId = this.findNewAdminId(adminIds);
 
@@ -1545,7 +1516,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			if (oldAdminIds) {
 				oldAdminIds.forEach(async (adminId: string) => {
 					if (room.getMember(adminId)?.membership === 'join') {
-						await this.client.kick(roomId, adminId);
+						await useMatrixService().kick(roomId, adminId);
 					}
 				});
 			}
@@ -1556,7 +1527,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		 */
 		async createNewAdminRoom(adminIds: string[]): Promise<string | undefined> {
 			const adminUsers = adminIds
-				.map((adminId) => this.client.getUser(adminId)?.userId)
+				.map((adminId) => useMatrixService().getUser(adminId)?.userId)
 				.filter((user): user is string => user !== null && user !== undefined);
 
 			const room = await this.createPrivateRoomWith(adminUsers, true);
@@ -1566,7 +1537,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 		/**
 		 * Finds the admin contact room if it exists
 		 */
-		findAdminContactRoom(): Room | undefined {
+		findAdminContactRoom(): PHRoom | undefined {
 			const rooms = useRooms();
 			const entry = rooms.joinedRoomListByType(RoomType.PH_MESSAGE_ADMIN_CONTACT).pop();
 			if (!entry || !rooms.ensureRoomFromSdk(entry.roomId)) return undefined;
@@ -1635,7 +1606,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			return existingAdminIds.length !== adminIds.length;
 		},
 
-		hasNotBeenInvitedOrJoined(room: Room, adminId: string) {
+		hasNotBeenInvitedOrJoined(room: PHRoom, adminId: string) {
 			return !(room.getMember(adminId)?.membership === 'join' || room.getMember(adminId)?.membership === 'invite');
 		},
 
@@ -1654,7 +1625,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			const matrixRoomFromStore = rooms.room(room_id);
 			if (!matrixRoomFromStore) return false;
 
-			let roomMembersCount = matrixRoomFromStore.getRoomMembers();
+			let roomMembersCount = matrixRoomFromStore.memberCount;
 			let attempts = 0;
 			const MAX_ATTEMPTS = 10;
 			while (roomMembersCount < 2 && attempts < MAX_ATTEMPTS) {
@@ -1663,7 +1634,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 				if (!room_id) return false;
 				const room = rooms.room(room_id);
 				if (!room) return false;
-				roomMembersCount = room.getRoomMembers();
+				roomMembersCount = room.memberCount;
 				attempts++;
 			}
 			if (roomMembersCount < 2) return false; // Could not get enough members

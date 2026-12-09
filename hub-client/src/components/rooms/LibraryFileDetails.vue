@@ -26,19 +26,19 @@
 					/>
 				</dd>
 				<dt class="text-on-surface-dim">{{ t('roomlibrary.info.uploaded_on') }}</dt>
-				<dd><EventTimeCompact :timestamp="item.matrixEvent.getTs()" /></dd>
+				<dd><EventTimeCompact :timestamp="item.timestamp" /></dd>
 				<template v-if="signatures.length > 0">
 					<dt class="text-on-surface-dim self-start">{{ t('roomlibrary.signed') }}</dt>
 					<dd class="flex min-w-0 flex-col gap-100">
 						<div
 							v-for="signature in signatures"
-							:key="signature.matrixEvent.getId()"
+							:key="signature.id"
 							class="gap-050 flex min-w-0 flex-col items-start"
 							data-testid="library-signature"
 						>
 							<DisplayNameCompact
-								:user-display-name="user.userDisplayName(signature.matrixEvent.getSender() ?? '')"
-								:user-id="signature.matrixEvent.getSender()!"
+								:user-display-name="user.userDisplayName(signature.sender ?? '')"
+								:user-id="signature.sender!"
 							/>
 							<span
 								v-for="attribute in attributesOf(signature)"
@@ -110,14 +110,14 @@
 	// Models
 	import { type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	import { type SignedMessage, getDisclosedAttributes } from '@hub-client/models/components/signedMessages';
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 
 	// Stores
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		item: TimelineEvent;
-		signatures: TimelineEvent[];
+		item: PHEVENT;
+		signatures: PHEVENT[];
 		actions: MenuItem[];
 	}>();
 
@@ -128,9 +128,9 @@
 	const { t } = useI18n();
 	const user = useUser();
 
-	const content = computed(() => props.item.matrixEvent.getContent());
+	const content = computed(() => props.item.getContent());
 	const filename = computed<string>(() => content.value.filename ?? content.value.body ?? '');
-	const sender = computed(() => props.item.matrixEvent.getSender());
+	const sender = computed(() => props.item.sender);
 
 	const fileType = computed(() => {
 		const dot = filename.value.lastIndexOf('.');
@@ -144,8 +144,8 @@
 		return typeof size === 'number' ? filters.formatBytes(size, 1) : '-';
 	});
 
-	const attributesOf = (signature: TimelineEvent) => {
-		const signedMessage = signature.matrixEvent.getContent().signed_message as SignedMessage | undefined;
+	const attributesOf = (signature: PHEVENT) => {
+		const signedMessage = signature.getContent().signed_message as SignedMessage | undefined;
 		return signedMessage ? getDisclosedAttributes(signedMessage) : [];
 	};
 </script>

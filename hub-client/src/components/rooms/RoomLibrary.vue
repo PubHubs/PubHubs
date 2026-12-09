@@ -164,13 +164,13 @@
 						>
 							<li
 								v-for="item in visibleFiles"
-								:key="item.matrixEvent.getId()"
+								:key="item.id"
 							>
 								<div
-									v-context-menu="(evt: any) => openMenu(evt, menuItems(item), item.matrixEvent.getId())"
+									v-context-menu="(evt: any) => openMenu(evt, menuItems(item), item.id)"
 									class="hover:bg-surface-elevated rounded-base flex cursor-pointer items-center gap-100 p-100 pointer-coarse:gap-200"
 									:class="{
-										'bg-surface-elevated': contextMenu.isOpen && contextMenu.currentTargetId === item.matrixEvent.getId(),
+										'bg-surface-elevated': contextMenu.isOpen && contextMenu.currentTargetId === item.id,
 									}"
 									@click.capture="suppressClickAfterLongPress"
 									@click="onRowClick(item)"
@@ -182,7 +182,7 @@
 										@click.stop
 										@update:model-value="toggleSelected(item)"
 									/>
-									<InlineSpinner v-if="isDownloading(item.matrixEvent.getContent().url)" />
+									<InlineSpinner v-if="isDownloading(item.getContent().url)" />
 									<FileIcon
 										v-else
 										class="shrink-0"
@@ -229,7 +229,7 @@
 											size="sm"
 											:title="t('message.context_menu')"
 											variant="secondary"
-											@click.stop="openMenu($event, menuItems(item), item.matrixEvent.getId(), true)"
+											@click.stop="openMenu($event, menuItems(item), item.id, true)"
 										/>
 									</template>
 								</div>
@@ -409,8 +409,8 @@
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	import { type YiviSigningSessionResult } from '@hub-client/models/components/signedMessages';
 	import { SystemDefaults } from '@hub-client/models/constants';
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
-	import type Room from '@hub-client/models/rooms/Room';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { EYiviFlow, type SecuredRoomAttributeResult } from '@hub-client/models/yivi/Tyivi';
 
 	// Stores
@@ -422,7 +422,7 @@
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		room: Room;
+		room: PHRoom;
 	}>();
 
 	enum LibrarySort {
@@ -470,7 +470,7 @@
 	const isSelecting = ref(false);
 	const selectedIds = ref(new Set<string>());
 
-	const signingFile = shallowRef<TimelineEvent | null>(null);
+	const signingFile = shallowRef<PHEVENT | null>(null);
 	const fileHash = ref('');
 
 	const fileInput = ref<HTMLInputElement | null>(null);
@@ -482,27 +482,22 @@
 	const libraryEvents = computed(() => {
 		// Access libraryVersion to trigger re-computation when files are loaded or deleted
 		void libraryVersion.value;
-		return props.room
-			.getLibraryTimeline()
-			.filter(
-				(e) =>
-					e.matrixEvent.event !== null && e.matrixEvent.event.content && Object.keys(e.matrixEvent.event.content).length > 0 && e.isDeleted === false,
-			);
+		return props.room.libraryTimeline.filter(
+			(e) => e.event !== null && e.event.content && Object.keys(e.event.content).length > 0 && e.isDeleted === false,
+		);
 	});
 
 	const files = computed(() =>
 		libraryEvents.value.filter(
-			(e) =>
-				(e.matrixEvent.getContent().msgtype === MsgType.File || e.matrixEvent.getContent().msgtype === MsgType.Image) &&
-				!pendingDeletion.value.has(e.matrixEvent.getId() ?? ''),
+			(e) => (e.getContent().msgtype === MsgType.File || e.getContent().msgtype === MsgType.Image) && !pendingDeletion.value.has(e.id ?? ''),
 		),
 	);
 
 	// Signature events per file id
 	const signaturesByFile = computed(() => {
-		const signatures = new Map<string, TimelineEvent[]>();
+		const signatures = new Map<string, PHEVENT[]>();
 		for (const event of libraryEvents.value) {
-			const content = event.matrixEvent.getContent();
+			const content = event.getContent();
 			const fileId = content['m.relates_to']?.event_id;
 			if (content.msgtype !== PubHubsMgType.SignedFileMessage || !fileId) continue;
 			signatures.set(fileId, [...(signatures.get(fileId) ?? []), event]);
@@ -510,23 +505,23 @@
 		return signatures;
 	});
 
-	const filenameOf = (item: TimelineEvent): string => item.matrixEvent.getContent().filename ?? item.matrixEvent.getContent().body ?? '';
-	const sizeOf = (item: TimelineEvent): number => item.matrixEvent.getContent().info?.size ?? 0;
-	const uploaderOf = (item: TimelineEvent): string => nameOf(item.matrixEvent.getSender() ?? '');
-	const signaturesOf = (item: TimelineEvent) => signaturesByFile.value.get(item.matrixEvent.getId() ?? '') ?? [];
-	const isSigned = (item: TimelineEvent) => signaturesOf(item).length > 0;
+	const filenameOf = (item: PHEVENT): string => item.getContent().filename ?? item.getContent().body ?? '';
+	const sizeOf = (item: PHEVENT): number => item.getContent().info?.size ?? 0;
+	const uploaderOf = (item: PHEVENT): string => nameOf(item.sender ?? '');
+	const signaturesOf = (item: PHEVENT) => signaturesByFile.value.get(item.id ?? '') ?? [];
+	const isSigned = (item: PHEVENT) => signaturesOf(item).length > 0;
 
-	const summaryOf = (item: TimelineEvent): string => {
-		const size = item.matrixEvent.getContent().info?.size;
-		return [uploaderOf(item), typeof size === 'number' ? filters.formatBytes(size, 1) : '', formattedTimeInformation(item.matrixEvent.getTs())]
+	const summaryOf = (item: PHEVENT): string => {
+		const size = item.getContent().info?.size;
+		return [uploaderOf(item), typeof size === 'number' ? filters.formatBytes(size, 1) : '', formattedTimeInformation(item.timestamp)]
 			.filter((part) => part !== '')
 			.join(' · ');
 	};
 
-	const byDate = (a: TimelineEvent, b: TimelineEvent) => a.matrixEvent.getTs() - b.matrixEvent.getTs();
-	const byName = (a: TimelineEvent, b: TimelineEvent) => filenameOf(a).localeCompare(filenameOf(b), undefined, { numeric: true, sensitivity: 'base' });
+	const byDate = (a: PHEVENT, b: PHEVENT) => a.timestamp - b.timestamp;
+	const byName = (a: PHEVENT, b: PHEVENT) => filenameOf(a).localeCompare(filenameOf(b), undefined, { numeric: true, sensitivity: 'base' });
 
-	const sorters: Record<LibrarySort, (a: TimelineEvent, b: TimelineEvent) => number> = {
+	const sorters: Record<LibrarySort, (a: PHEVENT, b: PHEVENT) => number> = {
 		[LibrarySort.Newest]: (a, b) => byDate(b, a),
 		[LibrarySort.Oldest]: byDate,
 		[LibrarySort.NameAsc]: byName,
@@ -549,7 +544,7 @@
 		}));
 	};
 
-	const selectedFile = computed(() => files.value.find((item) => item.matrixEvent.getId() === selectedFileId.value) ?? null);
+	const selectedFile = computed(() => files.value.find((item) => item.id === selectedFileId.value) ?? null);
 
 	// Back to the list when the open file is gone
 	watch(selectedFile, (file) => {
@@ -574,18 +569,18 @@
 
 	// #region Row actions
 
-	const onRowClick = (item: TimelineEvent) => {
+	const onRowClick = (item: PHEVENT) => {
 		if (isSelecting.value) {
 			toggleSelected(item);
 		} else {
-			selectedFileId.value = item.matrixEvent.getId() ?? null;
+			selectedFileId.value = item.id ?? null;
 		}
 	};
 
-	const canDelete = (item: TimelineEvent) => user.userId === item.matrixEvent.getSender() || roles.userIsStewardOrHigher();
+	const canDelete = (item: PHEVENT) => user.userId === item.sender || roles.userIsStewardOrHigher();
 
 	// Shared by the file menu and the details panel
-	const fileActions = (item: TimelineEvent, first: MenuItem): MenuItem[] => {
+	const fileActions = (item: PHEVENT, first: MenuItem): MenuItem[] => {
 		const actions: MenuItem[] = [first, { label: t('roomlibrary.share_to_timeline'), icon: 'paper-plane-right', onClick: () => shareItem(item) }];
 		// One signature per file
 		if (!isSigned(item)) {
@@ -600,11 +595,10 @@
 		return actions;
 	};
 
-	const menuItems = (item: TimelineEvent) =>
-		fileActions(item, { label: t('roomlibrary.file_details'), icon: 'info', onClick: () => (selectedFileId.value = item.matrixEvent.getId() ?? null) });
+	const menuItems = (item: PHEVENT) =>
+		fileActions(item, { label: t('roomlibrary.file_details'), icon: 'info', onClick: () => (selectedFileId.value = item.id ?? null) });
 
-	const detailActions = (item: TimelineEvent) =>
-		fileActions(item, { label: t('menu.download_file'), icon: 'download-simple', onClick: () => downloadItem(item) });
+	const detailActions = (item: PHEVENT) => fileActions(item, { label: t('menu.download_file'), icon: 'download-simple', onClick: () => downloadItem(item) });
 
 	/**
 	 * A long press opens the context menu, but the browser still fires a click when the finger is lifted.
@@ -615,8 +609,8 @@
 		if (contextMenu.isOpen) event.stopImmediatePropagation();
 	};
 
-	const downloadItem = async (item: TimelineEvent) => {
-		const content = item.matrixEvent.getContent();
+	const downloadItem = async (item: PHEVENT) => {
+		const content = item.getContent();
 		const succeeded = await downloadFile(content.url, content.filename ?? content.body ?? 'file');
 		if (!succeeded) {
 			dialog.confirm(t('errors.file_download'));
@@ -627,8 +621,8 @@
 	 * Hands the file to the message input, so the user can add a message before posting it in the timeline.
 	 * The file stays where it is on the media server: nothing is uploaded again.
 	 */
-	const shareItem = (item: TimelineEvent) => {
-		const content = item.matrixEvent.getContent();
+	const shareItem = (item: PHEVENT) => {
+		const content = item.getContent();
 		messageActions.sharingFile = {
 			mxcUrl: content.url,
 			filename: content.filename ?? content.body ?? 'file',
@@ -646,19 +640,17 @@
 
 	// #region Signing
 
-	const startSigning = async (item: TimelineEvent) => {
-		const eventId = item.matrixEvent.getId();
+	const startSigning = async (item: PHEVENT) => {
+		const eventId = item.id;
 		const roomId = props.room.roomId;
 		signingFile.value = item;
 		fileHash.value = '';
 
 		const accessToken = pubhubs.Auth.getAccessToken();
-		const hash = accessToken
-			? await makeHash(accessToken, formUrlfromMxc(item.matrixEvent.getContent().url, true), props.room as unknown as MatrixRoom)
-			: '';
+		const hash = accessToken ? await makeHash(accessToken, formUrlfromMxc(item.getContent().url, true), props.room as unknown as MatrixRoom) : '';
 
 		// Dialog closed or another file picked meanwhile
-		if (signingFile.value?.matrixEvent.getId() !== eventId) return;
+		if (signingFile.value?.id !== eventId) return;
 		if (!hash) {
 			stopSigning();
 			// Let the signing dialog close first: a dialog can't open on top of another one
@@ -700,8 +692,8 @@
 	/**
 	 * @returns whether the file was deleted
 	 */
-	const deleteFile = async (item: TimelineEvent): Promise<boolean> => {
-		const eventId = item.matrixEvent.getId();
+	const deleteFile = async (item: PHEVENT): Promise<boolean> => {
+		const eventId = item.id;
 		if (!eventId || !canDelete(item)) return false;
 
 		pendingDeletion.value.add(eventId);
@@ -709,14 +701,10 @@
 		try {
 			// The media API is admin only for now. For other users the call fails and the file only leaves the library,
 			// so it starts deleting the media as soon as the endpoint allows them.
-			await deleteMedia(deleteMediaUrlfromMxc(item.matrixEvent.getContent().url), eventId, props.room.roomId).catch((error) =>
+			await deleteMedia(deleteMediaUrlfromMxc(item.getContent().url), eventId, props.room.roomId).catch((error) =>
 				logger.error('Could not delete the media of file ' + eventId, error),
 			);
-			deleted = await removeFromTimeline(
-				props.room,
-				eventId,
-				signaturesOf(item).map((e) => e.matrixEvent),
-			);
+			deleted = await removeFromTimeline(props.room, eventId, signaturesOf(item));
 		} catch (error) {
 			logger.error('Could not delete file ' + eventId, error);
 			deleted = false;
@@ -726,7 +714,7 @@
 		return deleted;
 	};
 
-	const confirmDeletion = async (item: TimelineEvent) => {
+	const confirmDeletion = async (item: PHEVENT) => {
 		const confirm = await dialog.okcancel(t('roomlibrary.delete.heading'), t('roomlibrary.delete.content', [filenameOf(item)]));
 		if (!confirm) return;
 		if (!(await deleteFile(item))) {
@@ -739,11 +727,11 @@
 	// #region Selecting (stewards)
 
 	const canSelect = computed(() => roles.userIsStewardOrHigher() && files.value.length > 0);
-	const isSelected = (item: TimelineEvent) => selectedIds.value.has(item.matrixEvent.getId() ?? '');
+	const isSelected = (item: PHEVENT) => selectedIds.value.has(item.id ?? '');
 	const allSelected = computed(() => visibleFiles.value.length > 0 && visibleFiles.value.every(isSelected));
 
-	const toggleSelected = (item: TimelineEvent) => {
-		const eventId = item.matrixEvent.getId();
+	const toggleSelected = (item: PHEVENT) => {
+		const eventId = item.id;
 		if (!eventId) return;
 		if (selectedIds.value.has(eventId)) {
 			selectedIds.value.delete(eventId);
@@ -756,7 +744,7 @@
 		if (allSelected.value) {
 			selectedIds.value.clear();
 		} else {
-			visibleFiles.value.forEach((item) => selectedIds.value.add(item.matrixEvent.getId() ?? ''));
+			visibleFiles.value.forEach((item) => selectedIds.value.add(item.id ?? ''));
 		}
 	};
 

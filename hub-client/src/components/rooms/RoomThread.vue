@@ -34,10 +34,10 @@
 			<!-- Thread replies -->
 			<div
 				v-for="item in filteredEvents"
-				:key="item.matrixEvent.event.event_id"
+				:key="item.event.event_id"
 			>
 				<div
-					:id="item.matrixEvent.event.event_id"
+					:id="item.event.event_id"
 					:ref="setEventRef"
 					class="rounded-md"
 				>
@@ -58,9 +58,9 @@
 					<!-- Reaction display for message -->
 					<div class="flex flex-wrap gap-100 px-800">
 						<Reaction
-							v-if="reactionExistsForMessage(item as TimelineEvent)"
-							:react-event="onlyReactionEvent(item.matrixEvent.event.event_id ?? '')"
-							:message-event-id="item.matrixEvent.event.event_id ?? ''"
+							v-if="reactionExistsForMessage(item as PHEVENT)"
+							:react-event="onlyReactionEvent(item.event.event_id ?? '')"
+							:message-event-id="item.event.event_id ?? ''"
 						/>
 					</div>
 				</div>
@@ -95,8 +95,8 @@
 
 <script setup lang="ts">
 	// Packages
-	import { EventType, type MatrixEvent } from 'matrix-js-sdk';
-	import { type Reactive, computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, reactive, ref, shallowReactive, watch } from 'vue';
+	import { EventType } from 'matrix-js-sdk';
+	import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowReactive, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
 	// Components
@@ -115,9 +115,9 @@
 
 	// Models
 	import { RelationType, RoomEmit, ScrollPosition, ScrollSelect, TimelineScrollConstants } from '@hub-client/models/constants';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 	import { type TMessageEvent, type TMessageEventContent } from '@hub-client/models/events/TMessageEvent';
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
@@ -125,7 +125,7 @@
 
 	const props = withDefaults(
 		defineProps<{
-			room: Room;
+			room: PHRoom;
 			scrollToEventId?: string | undefined;
 		}>(),
 		{
@@ -150,18 +150,14 @@
 	});
 
 	const filteredEvents = computed(() => {
-		return threadEvents.filter(
-			(event) =>
-				!event.isDeleted && event.matrixEvent.getType() !== EventType.Reaction && event.matrixEvent.getId() !== rootEvent.value?.matrixEvent.getId(),
-		);
+		return threadEvents.filter((event) => !event.isDeleted && event.type !== EventType.Reaction && event.id !== rootEvent.value?.id);
 	});
 
 	const pubhubs = usePubhubsStore();
 	const settings = useSettings();
 	const user = useUser();
 
-	let deletedEvents: Reactive<MatrixEvent[]> = reactive<MatrixEvent[]>([]);
-	let threadEvents: TimelineEvent[] = shallowReactive<TimelineEvent[]>([]);
+	let threadEvents: PHEVENT[] = shallowReactive<PHEVENT[]>([]);
 	let eventObserver: ElementObserver | null = null;
 	let contentLoadObserver: ResizeObserver | null = null;
 	let contentLoadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -222,12 +218,9 @@
 		closeThread();
 	});
 
-	function onlyReactionEvent(eventId: string): MatrixEvent[] {
-		// To stop from having duplicate events
+	function onlyReactionEvent(eventId: string): PHEVENT[] {
 		// Return a fresh, message-scoped array. Must not read+mutate shared reactive state during render (that caused a self-triggering render effect
-		return props.room
-			.getRelatedEventsByType(eventId, { eventType: EventType.Reaction, contentRelType: RelationType.Annotation })
-			.map((reactEvent) => reactEvent.matrixEvent);
+		return props.room.getRelatedEventsByType(eventId, { eventType: EventType.Reaction, contentRelType: RelationType.Annotation });
 	}
 
 	function setEventRef(el: Element | null | unknown) {
@@ -236,8 +229,8 @@
 		}
 	}
 
-	function findThreadEventById(eventId: string): MatrixEvent {
-		return filteredEvents.value.find((x) => x.matrixEvent.event.event_id === eventId)?.matrixEvent as MatrixEvent;
+	function findThreadEventById(eventId: string): PHEVENT | undefined {
+		return filteredEvents.value.find((x) => x.event.event_id === eventId);
 	}
 
 	function closeThread() {
@@ -250,7 +243,7 @@
 
 		setupEventIntersectionObserver();
 
-		const currentEvent = props.room.getCurrentEvent();
+		const currentEvent = props.room.currentEvent;
 		if (currentEvent) {
 			scrollToEvent(currentEvent.eventId, { position: ScrollPosition.Center, select: ScrollSelect.Highlight });
 		} else {
@@ -348,11 +341,8 @@
 
 	function deleteMessage(event: TMessageEvent<TMessageEventContent> | undefined, reason?: string) {
 		if (event) {
-			let deletedEvent = threadEvents.find((e) => e.matrixEvent.event.event_id === event.event_id);
-			props.room.deleteThreadMessage(event, deletedEvent?.matrixEvent.threadRootId, reason);
-			if (deletedEvent) {
-				deletedEvents.push(deletedEvent.matrixEvent as MatrixEvent);
-			}
+			const deletedEvent = threadEvents.find((e) => e.event.event_id === event.event_id);
+			props.room.deleteThreadMessage(event, deletedEvent?.threadRootId, reason);
 		}
 	}
 
@@ -367,9 +357,9 @@
 		await pubhubs.addReactEvent(props.room.roomId, eventId, emoji);
 	}
 
-	function reactionExistsForMessage(timelineEvent: TimelineEvent): boolean {
-		if (timelineEvent.isDeleted || timelineEvent.matrixEvent?.isRedacted()) return false;
-		const eventId = timelineEvent.matrixEvent.event.event_id;
+	function reactionExistsForMessage(PHEVENT: PHEVENT): boolean {
+		if (PHEVENT.isDeleted || PHEVENT.isRedacted) return false;
+		const eventId = PHEVENT.event.event_id;
 		if (!eventId) return false;
 		return onlyReactionEvent(eventId).some((event) => !!event.getContent()[RelationType.RelatesTo]?.key);
 	}
@@ -405,14 +395,14 @@
 
 		entries.forEach((entry) => {
 			const eventId = entry.target.id;
-			const matrixEvent = findThreadEventById(eventId);
+			const PHEVENT = findThreadEventById(eventId);
 
-			if (!matrixEvent || matrixEvent.getType() !== EventType.RoomMessage) {
+			if (!PHEVENT || PHEVENT.type !== EventType.RoomMessage) {
 				return;
 			}
 
-			if (matrixEvent.localTimestamp > newestVisibleTimestamp) {
-				newestVisibleTimestamp = matrixEvent.localTimestamp;
+			if (PHEVENT.localTimestamp > newestVisibleTimestamp) {
+				newestVisibleTimestamp = PHEVENT.localTimestamp;
 				newestVisibleEventId = eventId;
 			}
 		});
@@ -444,9 +434,8 @@
 				updateReadMarker(capturedEventId, capturedTimestamp);
 
 				if (settings.isFeatureEnabled(FeatureFlag.notifications)) {
-					const lastVisibleEvent = findThreadEventById(capturedEventId);
-					if (lastVisibleEvent) {
-						pubhubs.sendPrivateReceipt(lastVisibleEvent, props.room.roomId, threadRootId.value);
+					if (findThreadEventById(capturedEventId)) {
+						pubhubs.sendPrivateReceipt(capturedEventId, props.room.roomId, threadRootId.value);
 					}
 				}
 			}

@@ -55,7 +55,7 @@
 	import { useUserColor } from '@hub-client/composables/useUserColor';
 
 	// Models
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -66,7 +66,7 @@
 		eventId: string;
 		// Whether or not to show the text "In reply to:" inside the snippet.
 		showInReplyTo?: boolean;
-		room: Room;
+		room: PHRoom;
 		hiddenMessageLabel?: string;
 	};
 

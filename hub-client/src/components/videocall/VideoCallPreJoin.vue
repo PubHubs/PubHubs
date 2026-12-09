@@ -64,7 +64,7 @@
 						:user-display-name="user.userDisplayName(user.userId)"
 					/>
 					<RoomBadge
-						v-if="currentRoom && !currentRoom.isDirectMessageRoom()"
+						v-if="currentRoom && !currentRoom.isDirectMessageRoom"
 						:user="user.userId"
 						:room-id="currentRoom.roomId"
 					/>

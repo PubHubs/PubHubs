@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue';
 
 // Models
-import type Room from '@hub-client/models/rooms/Room';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
-function useReadMarker(room: Room, userId: string, threadRootId: string | undefined) {
+function useReadMarker(room: PHRoom, userId: string, threadRootId: string | undefined) {
 	const displayedReadMarker = ref<string | null>(null);
 
 	function initialize() {
@@ -22,7 +22,7 @@ function useReadMarker(room: Room, userId: string, threadRootId: string | undefi
 			const event = room.findEventById(serverEventId);
 			if (event) {
 				room.setLastVisibleEventId(serverEventId, threadRootId);
-				room.setLastVisibleTimeStamp(event.localTimestamp || event.getTs(), threadRootId);
+				room.setLastVisibleTimeStamp(event.localTimestamp || event.timestamp, threadRootId);
 			}
 		}
 	}

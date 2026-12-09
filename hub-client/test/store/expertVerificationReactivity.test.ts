@@ -1,6 +1,6 @@
 // Packages
 import { createTestingPinia } from '@pinia/testing';
-import type { MatrixClient, MatrixEvent } from 'matrix-js-sdk';
+import type { MatrixEvent } from 'matrix-js-sdk';
 import { setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { computed } from 'vue';
@@ -44,11 +44,11 @@ describe('expert verification reactivity', () => {
 
 	beforeEach(() => {
 		setActivePinia(createTestingPinia({ createSpy: vi.fn }));
-		manager = new TimelineManager(ROOM_ID, {} as MatrixClient);
+		manager = new TimelineManager(ROOM_ID);
 	});
 
 	// The badges are rendered from a computed per message bubble. Those bubbles are keyed by event id
-	// and hold on to the same TimelineEvent instance, so if the verification map is not reactive
+	// and hold on to the same PHEVENT instance, so if the verification map is not reactive
 	// nothing invalidates the computed and a verification never shows up on a message already on screen.
 	test('a computed reading getVerifications re-evaluates when a verification arrives', () => {
 		const senders = computed(() => manager.getVerifications(TARGET_EVENT_ID).map((e) => e.getSender()));

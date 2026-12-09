@@ -17,6 +17,9 @@ import { en } from '@hub-client/locales/en';
 import { PubHubsMgType } from '@hub-client/logic/core/events';
 import { yiviFlow } from '@hub-client/logic/yiviHandler';
 
+// Models
+import { PHEVENT } from '@hub-client/models/events/PHEvent';
+
 // Stores
 import { useContextMenuStore } from '@hub-client/stores/contextMenu.store';
 import { useDialog } from '@hub-client/stores/dialog';
@@ -55,7 +58,7 @@ vi.mock('@hub-client/stores/user', () => ({
 
 type FileSpec = { id: string; filename: string; sender: string; ts: number; size?: number; msgtype?: string; relatesTo?: string };
 
-// Minimal TimelineEvent stub
+// Minimal PHEVENT stub
 const libraryEvent = ({ id, filename, sender, ts, size = 1024, msgtype = 'm.file', relatesTo }: FileSpec) => {
 	const content = relatesTo
 		? {
@@ -64,7 +67,7 @@ const libraryEvent = ({ id, filename, sender, ts, size = 1024, msgtype = 'm.file
 				signed_message: { disclosed: [[{ id: 'pbdf.sidn-pbdf.email.email', rawvalue: `${sender.slice(1, sender.indexOf(':'))}@example.com` }]] },
 			}
 		: { msgtype, filename, body: filename, url: `mxc://hub/${id}`, info: { size } };
-	return {
+	return Object.assign(Object.create(PHEVENT.prototype), {
 		isDeleted: false,
 		matrixEvent: {
 			event: { event_id: id, sender, content },
@@ -73,7 +76,7 @@ const libraryEvent = ({ id, filename, sender, ts, size = 1024, msgtype = 'm.file
 			getTs: () => ts,
 			getContent: () => content,
 		},
-	};
+	}) as PHEVENT;
 };
 
 const makeRoom = (initialEvents: ReturnType<typeof libraryEvent>[]) => {
@@ -82,9 +85,11 @@ const makeRoom = (initialEvents: ReturnType<typeof libraryEvent>[]) => {
 		roomId: '!room:hub',
 		name: 'Room',
 		initFileLibrary: vi.fn().mockResolvedValue(undefined),
-		getLibraryTimeline: () => events,
+		get libraryTimeline() {
+			return events;
+		},
 		removeLibraryEvent: vi.fn((eventId: string) => {
-			const index = events.findIndex((event) => event.matrixEvent.getId() === eventId);
+			const index = events.findIndex((event) => event.id === eventId);
 			if (index !== -1) events.splice(index, 1);
 		}),
 	};

@@ -4,14 +4,14 @@ import { type Ref, computed, nextTick, onBeforeUnmount, ref } from 'vue';
 
 // Models
 import { SystemDefaults, TimelineScrollConstants } from '@hub-client/models/constants';
-import type Room from '@hub-client/models/rooms/Room';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 const { PAGINATION_COOLDOWN, SCROLL_THRESHOLD } = TimelineScrollConstants;
 
-export function useTimelinePagination(container: Ref<HTMLElement | null>, room: Room) {
+export function useTimelinePagination(container: Ref<HTMLElement | null>, room: PHRoom) {
 	const isLoadingPrevious = ref(false);
 	const isLoadingNext = ref(false);
-	const timelineVersion = ref(room.getTimelineVersion());
+	const timelineVersion = ref(room.timelineVersion);
 
 	// Pagination observer
 	let paginationObserver: IntersectionObserver | null = null;
@@ -20,7 +20,7 @@ export function useTimelinePagination(container: Ref<HTMLElement | null>, room: 
 
 	/** Sync the reactive timelineVersion ref with the room's actual timeline version */
 	function refreshTimelineVersion() {
-		timelineVersion.value = room.getTimelineVersion();
+		timelineVersion.value = room.timelineVersion;
 	}
 
 	/**
@@ -93,7 +93,7 @@ export function useTimelinePagination(container: Ref<HTMLElement | null>, room: 
 			return;
 		}
 
-		const prevOldestEventId = room.getTimelineOldestMessageId();
+		const prevOldestEventId = room.timelineOldestMessageId;
 
 		if (prevOldestEventId) {
 			// Load older messages
@@ -106,7 +106,7 @@ export function useTimelinePagination(container: Ref<HTMLElement | null>, room: 
 			// Older messages are added at the visual top, so a user at the newest message should stay there
 			const wasAtNewest = cont.scrollTop >= -SCROLL_THRESHOLD;
 
-			timelineVersion.value = room.getTimelineVersion();
+			timelineVersion.value = room.timelineVersion;
 
 			// Wait for DOM update then restore scroll position
 			await nextTick();
@@ -134,7 +134,7 @@ export function useTimelinePagination(container: Ref<HTMLElement | null>, room: 
 			return;
 		}
 
-		const prevNewestEventId = room.getTimelineNewestMessageEventId();
+		const prevNewestEventId = room.timelineNewestMessageEventId;
 
 		if (prevNewestEventId) {
 			// Load newer messages
@@ -144,7 +144,7 @@ export function useTimelinePagination(container: Ref<HTMLElement | null>, room: 
 			// Anchor on the bottommost visible message (survives pruning of oldest)
 			const anchor = getScrollAnchor(cont, 'bottom');
 
-			timelineVersion.value = room.getTimelineVersion();
+			timelineVersion.value = room.timelineVersion;
 
 			// Wait for DOM update then restore scroll position
 			await nextTick();

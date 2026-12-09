@@ -90,7 +90,7 @@ published, so they cannot collide.
 ## Pitfalls
 
 - **Check that the receiver gets a usable event first.** Receivers once never got a join button:
-  `RoomMessageBubble` passed `MessageVideoCall` the `TimelineEvent` wrapper instead of the unwrapped
+  `RoomMessageBubble` passed `MessageVideoCall` the `PHEVENT` wrapper instead of the unwrapped
   event, so `event_id` was `undefined` and every call counted as an old message (exit 2 above).
   Sync, the SDK and power levels were all fine.
   `hub-client/test/components/RoomMessageBubbleVideoCall.test.ts` covers it now.
@@ -105,10 +105,10 @@ published, so they cannot collide.
     ```yaml
     # pubhubs_hub/config/local/livekit.local.yaml
     rtc:
-      udp_port: 7882 # replaces port_range_start/port_range_end
-      tcp_port: 7885
-      use_external_ip: false
-      node_ip: 127.0.0.1 # an address the host browser can reach; dev only
+        udp_port: 7882 # replaces port_range_start/port_range_end
+        tcp_port: 7885
+        use_external_ip: false
+        node_ip: 127.0.0.1 # an address the host browser can reach; dev only
     ```
 
     with `-p 127.0.0.1:7882:7882/udp` and `-p 127.0.0.1:7885:7885` next to the 7880 mapping in

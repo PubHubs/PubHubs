@@ -2,7 +2,12 @@
 import { expect, test } from 'vitest';
 
 // Logic
-import { createNewPrivateRoomName, fetchMemberIdsFromPrivateRoomName, isVisiblePrivateRoom, updatePrivateRoomName } from '@hub-client/logic/core/privateRoomNames';
+import {
+	createNewPrivateRoomName,
+	fetchMemberIdsFromPrivateRoomName,
+	isVisiblePrivateRoom,
+	updatePrivateRoomName,
+} from '@hub-client/logic/core/privateRoomNames';
 
 test('createNewPrivateRoomName', () => {
 	expect(createNewPrivateRoomName(['@IK', '@JIJ'])).toBe('@IK,@JIJ');

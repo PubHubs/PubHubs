@@ -29,11 +29,11 @@
 					/>
 					<Icon
 						v-if="notPrivateRoom()"
-						:type="rooms.currentRoom.isSecuredRoom() ? 'shield' : rooms.currentRoom.isForumRoom() ? 'chats' : 'chats-circle'"
+						:type="rooms.currentRoom.isSecuredRoom ? 'shield' : rooms.currentRoom.isForumRoom ? 'chats' : 'chats-circle'"
 					/>
 					<div
 						v-context-menu="
-							!rooms.currentRoom.isDirectMessageRoom()
+							!rooms.currentRoom.isDirectMessageRoom
 								? (evt: any) => openMenu(evt, [{ label: t('menu.copy_room_url'), icon: 'copy', onClick: () => copyRoomUrl() }])
 								: undefined
 						"
@@ -42,17 +42,17 @@
 						<H3 class="text-on-surface flex min-w-0">
 							<TruncatedText class="font-headings font-semibold">
 								<PrivateRoomHeader
-									v-if="room?.isPrivateRoom()"
+									v-if="room?.isPrivateRoom"
 									:room="room"
 									:members="room.getOtherJoinedAndInvitedMembers()"
 								/>
 								<GroupRoomHeader
-									v-else-if="room?.isGroupRoom()"
+									v-else-if="room?.isGroupRoom"
 									:room="room"
 									:members="room.getOtherJoinedAndInvitedMembers()"
 								/>
 								<AdminContactRoomHeader
-									v-else-if="room?.isAdminContactRoom()"
+									v-else-if="room?.isAdminContactRoom"
 									:room="room"
 									:members="room.getOtherJoinedAndInvitedMembers()"
 								/>
@@ -69,7 +69,7 @@
 				<div class="flex items-center gap-100">
 					<RoomHeaderButtons>
 						<!-- Sidebar toggles (hidden on forum feed) -->
-						<template v-if="!room?.isForumRoom() || props.topicId">
+						<template v-if="!room?.isForumRoom || props.topicId">
 							<!-- Search -->
 							<GlobalBarButton
 								type="magnifying-glass"
@@ -102,7 +102,7 @@
 
 						<!-- Thread tab (shown when a thread is selected, never in forum) -->
 						<GlobalBarButton
-							v-if="room?.getCurrentThreadId() && !room.isForumRoom()"
+							v-if="room?.currentThreadId && !room.isForumRoom"
 							type="chat-circle"
 							:selected="sidebar.activeTab.value === SidebarTab.Thread"
 							:aria-label="t('rooms.thread')"
@@ -127,18 +127,18 @@
 			<div class="flex flex-1 overflow-hidden">
 				<div class="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
 					<RoomTimeline
-						v-if="room && !room.isForumRoom()"
+						v-if="room && !room.isForumRoom"
 						:key="props.id"
 						:room="room"
 						:event-id-to-scroll="scrollToEventId"
 						:last-read-event-id="lastReadEventId"
 					/>
 					<ForumRoomTimeline
-						v-if="room && room.isForumRoom() && !props.topicId"
+						v-if="room && room.isForumRoom && !props.topicId"
 						:room="room"
 					/>
 					<ForumPostView
-						v-if="room && room.isForumRoom() && props.topicId"
+						v-if="room && room.isForumRoom && props.topicId"
 						:room="room"
 						:topic-id="props.topicId"
 						:event-id-to-scroll="scrollToEventId"
@@ -147,7 +147,7 @@
 
 				<!-- Room sidebar (hidden on forum feed unless editing the room, shown on post view) -->
 				<RoomSidebar
-					v-if="!room?.isForumRoom() || props.topicId || sidebar.activeTab.value === SidebarTab.EditRoom"
+					v-if="!room?.isForumRoom || props.topicId || sidebar.activeTab.value === SidebarTab.EditRoom"
 					:active-tab="sidebar.activeTab.value"
 					:is-mobile="sidebar.isMobile.value ?? false"
 				>
@@ -156,10 +156,10 @@
 						:room="room"
 					/>
 					<RoomThread
-						v-if="sidebar.activeTab.value === SidebarTab.Thread && room?.getCurrentThreadId()"
+						v-if="sidebar.activeTab.value === SidebarTab.Thread && room?.currentThreadId"
 						:room="room"
-						:scroll-to-event-id="room.getCurrentEvent()?.eventId"
-						@scrolled-to-event-id="room.setCurrentEvent(undefined)"
+						:scroll-to-event-id="room.currentEvent?.eventId"
+						@scrolled-to-event-id="room.currentEvent = undefined"
 					/>
 					<RoomMemberList
 						v-if="sidebar.activeTab.value === SidebarTab.Members && room"
@@ -338,7 +338,7 @@
 		(isOpen) => {
 			// Only clear thread when transitioning from open to closed
 			// Skip for forum post view -- it manages its own thread ID via topicId
-			if (isOpen === false && room.value && !(room.value.isForumRoom() && props.topicId)) {
+			if (isOpen === false && room.value && !(room.value.isForumRoom && props.topicId)) {
 				room.value.setCurrentThreadId(undefined);
 				sidebar.clearSearchState();
 			}
@@ -371,13 +371,12 @@
 			// Send read receipt for last visible event before leaving
 			const lastEventId = rooms.currentRoom.getLastVisibleEventId();
 			if (lastEventId && settings.isFeatureEnabled(FeatureFlag.notifications)) {
-				const event = rooms.currentRoom.findEventById(lastEventId);
-				if (event) {
-					pubhubs.sendPrivateReceipt(event, rooms.currentRoom.roomId);
+				if (rooms.currentRoom.findEventById(lastEventId)) {
+					pubhubs.sendPrivateReceipt(lastEventId, rooms.currentRoom.roomId);
 				}
 			}
 			rooms.currentRoom.setCurrentThreadId(undefined); // reset current thread
-			rooms.currentRoom.setCurrentEvent(undefined); // reset current event
+			rooms.currentRoom.currentEvent = undefined; // reset current event
 		}
 		const completed = await update();
 		if (completed) isLoading.value = false;
@@ -447,7 +446,7 @@
 
 		// A forum room has no thread sidebar: a comment lives inside a post, and its threadId is that
 		// post (a hit on the post itself has none). Open the post and let ForumPostView highlight it.
-		if (room.value.isForumRoom()) {
+		if (room.value.isForumRoom) {
 			const postId = ev.threadId ?? ev.eventId;
 			scrollToEventId.value = ev.eventId;
 			if (props.topicId !== postId) {
@@ -471,12 +470,12 @@
 		} else {
 			room.value.setCurrentThreadId(undefined);
 		}
-		room.value.setCurrentEvent({ eventId: ev.eventId, threadId: undefined });
+		room.value.currentEvent = { eventId: ev.eventId, threadId: undefined };
 		scrollToEventId.value = ev.eventId;
 	}
 	function notPrivateRoom() {
 		if (!room.value) return true;
-		return !room.value.isPrivateRoom() && !room.value.isGroupRoom() && !room.value.isAdminContactRoom() && !room.value.isStewardContactRoom();
+		return !room.value.isPrivateRoom && !room.value.isGroupRoom && !room.value.isAdminContactRoom && !room.value.isStewardContactRoom;
 	}
 
 	const handleKick = async (roomId: string, reason?: string) => {

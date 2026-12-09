@@ -73,13 +73,13 @@
 	import { useVideoCallDevices } from '@hub-client/composables/useVideoCallDevices';
 
 	// Models
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import useVideoCall from '@hub-client/stores/videoCall';
 
 	const props = defineProps<{
-		currentRoom: Room;
+		currentRoom: PHRoom;
 		isFullscreen: boolean;
 	}>();
 

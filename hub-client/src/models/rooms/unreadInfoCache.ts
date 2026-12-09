@@ -14,8 +14,9 @@
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { getLocalStoreItem, setLocalStoreItem } from '@hub-client/logic/utils/localStoreClient';
 
+import { useMatrixService } from '@hub-client/services/matrix.service';
+
 // Stores
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
 
 const logger = createLogger('UnreadInfoCache');
@@ -143,11 +144,11 @@ async function saveCache(): Promise<void> {
 	// so a positive `getRooms()` membership is the right signal.
 	// client.getRooms() is a cheap synchronous Object.values over the
 	// matrix-js-sdk's MemoryStore; see node_modules/matrix-js-sdk/lib/store/memory.js.
-	const pubhubs = usePubhubsStore();
+	const matrixService = useMatrixService();
 	const rooms = useRooms();
 	const filtered: Record<string, StoredUnreadInfo> = {};
 	if (rooms.initialRoomsLoaded) {
-		const knownRoomIds = new Set(pubhubs.client.getRooms().map((r) => r.roomId));
+		const knownRoomIds = new Set(matrixService.rooms.map((r) => r.roomId));
 		for (const [roomId, info] of cache) {
 			if (knownRoomIds.has(roomId)) filtered[roomId] = info;
 			else cache.delete(roomId);

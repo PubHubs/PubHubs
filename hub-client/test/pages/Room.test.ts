@@ -1,6 +1,7 @@
 // Packages
 import { createTestingPinia } from '@pinia/testing';
 import { flushPromises, mount } from '@vue/test-utils';
+import { type MatrixClient } from 'matrix-js-sdk';
 import { describe, expect, test, vi } from 'vitest';
 import { createRouter, createWebHistory } from 'vue-router';
 
@@ -9,6 +10,9 @@ import { routes } from '@hub-client/logic/core/router';
 
 // Pages
 import Room from '@hub-client/pages/Room.vue';
+
+// Services
+import { initMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -49,7 +53,7 @@ describe('Room.vue Test', () => {
 		rooms.initialRoomsLoaded = true;
 
 		// Not in the SDK and not a member
-		pubhubs.client.getRoom = vi.fn().mockReturnValue(undefined);
+		initMatrixService({ getRoom: vi.fn().mockReturnValue(null) } as unknown as MatrixClient);
 
 		// Not a member on the server either
 		pubhubs.isUserRoomMember = vi.fn().mockResolvedValue(false);

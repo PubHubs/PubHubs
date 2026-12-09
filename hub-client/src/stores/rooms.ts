@@ -18,7 +18,7 @@ import { mergeStateEvents } from '@hub-client/logic/utils/roomUtils';
 
 // Models
 import { ScrollPosition } from '@hub-client/models/constants';
-import Room from '@hub-client/models/rooms/Room';
+import PHRoom from '@hub-client/models/rooms/PHRoom';
 import {
 	DirectRooms,
 	PublicRooms,
@@ -33,6 +33,8 @@ import { type TPublicRoom } from '@hub-client/models/rooms/TPublicRoom';
 import { type TRoomMember } from '@hub-client/models/rooms/TRoomMember';
 import { type TSecuredRoom, type TSecuredRoomPublicMetadata } from '@hub-client/models/rooms/TSecuredRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
+
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { Message, MessageType, useMessageBox } from '@hub-client/stores/messagebox';
@@ -110,7 +112,7 @@ function privateRoomsIn(list: RoomListRoom[]): RoomListRoom[] {
  */
 function isJoinedRoomListEntry(entry: RoomListRoom | undefined): boolean {
 	if (!entry || entry.isHidden) return false;
-	const matrixRoom = usePubhubsStore().client?.getRoom(entry.roomId);
+	const matrixRoom = useMatrixService().getRoom(entry.roomId);
 	return !matrixRoom || matrixRoom.getMyMembership() === 'join';
 }
 
@@ -129,7 +131,7 @@ const useRooms = defineStore('rooms', {
 	state: () => {
 		return {
 			currentRoomId: '' as string,
-			rooms: {} as { [index: string]: Room },
+			rooms: {} as { [index: string]: PHRoom },
 			roomList: [] as Array<RoomListRoom>, // Sorted list of rooms for menu. TODO: split into a Map<roomId, RoomListRoom> for O(1) lookup + a sorted [name, roomId][] array for display order
 			cachedRoomList: [] as Array<RoomListRoom>, // The room list as last known, for the menu until the first sync is in. Only ever shown, see showsStoredRoomList.
 			publicRooms: [] as Array<TPublicRoom>,
@@ -162,8 +164,8 @@ const useRooms = defineStore('rooms', {
 		},
 
 		/** Private Room instances for consumers that need full Room objects (e.g. DirectMessage). */
-		privateRooms(): Room[] {
-			return this.loadedPrivateRooms.filter((r) => this.rooms[r.roomId]).map((r) => this.rooms[r.roomId] as Room);
+		privateRooms(): PHRoom[] {
+			return this.loadedPrivateRooms.filter((r) => this.rooms[r.roomId]).map((r) => this.rooms[r.roomId] as PHRoom);
 		},
 
 		loadedPublicRooms(): RoomListRoom[] {
@@ -205,7 +207,7 @@ const useRooms = defineStore('rooms', {
 		},
 
 		room: (state) => {
-			return (roomId: string): Room | undefined => {
+			return (roomId: string): PHRoom | undefined => {
 				if (state.rooms[roomId] !== undefined) {
 					return state.rooms[roomId];
 				}
@@ -217,11 +219,11 @@ const useRooms = defineStore('rooms', {
 			return (roomId: string) => {
 				if (state.rooms[roomId] === undefined) return '';
 				const room = state.rooms[roomId];
-				return room.getTopic();
+				return room.topic;
 			};
 		},
 
-		currentRoom(state): Room | undefined {
+		currentRoom(state): PHRoom | undefined {
 			if (state.rooms[state.currentRoomId]) {
 				return state.rooms[state.currentRoomId];
 			}
@@ -250,7 +252,7 @@ const useRooms = defineStore('rooms', {
 
 		visiblePublicRooms(state): Array<TPublicRoom> {
 			return state.publicRooms.filter((room: TPublicRoom) => {
-				if (this.room(room.room_id)?.isHidden()) {
+				if (this.room(room.room_id)?.isHidden) {
 					return false;
 				}
 				return true;
@@ -390,10 +392,10 @@ const useRooms = defineStore('rooms', {
 		notifyUnreadCountChanged(roomId: string) {
 			const entry = this.roomList.find((r) => r.roomId === roomId);
 			if (entry) {
-				const pubhubs = usePubhubsStore();
-				const matrixRoom = pubhubs.client.getRoom(roomId);
+				const matrixService = useMatrixService();
+				const matrixRoom = matrixService.getRoom(roomId);
 				// If the SDK doesn't have the room yet, we can't determine the state.
-				entry.unreadState = matrixRoom ? Room.unreadState(matrixRoom, this.rooms[roomId]) : 'unknown';
+				entry.unreadState = matrixRoom ? PHRoom.unreadState(matrixRoom, this.rooms[roomId]) : 'unknown';
 			}
 			// TODO: inefficient global signal; thread consumers (RoomTimeline, RoomMessageBubble) should use per-room reactivity
 			this.unreadCountVersion++;
@@ -431,7 +433,7 @@ const useRooms = defineStore('rooms', {
 				.catch((err) => logger.error('Failed to resolve notices user id', { err }));
 		},
 
-		fetchRoomById(roomId: string): Room | undefined {
+		fetchRoomById(roomId: string): PHRoom | undefined {
 			return this.room(roomId);
 		},
 
@@ -452,6 +454,7 @@ const useRooms = defineStore('rooms', {
 		 */
 		async joinRoomListRoom(roomId: string) {
 			const pubhubs = usePubhubsStore();
+			const matrixService = useMatrixService();
 			const user = useUser();
 
 			if (!this.rooms[roomId]) {
@@ -468,13 +471,12 @@ const useRooms = defineStore('rooms', {
 
 			const room = this.room(roomId);
 			if (room) {
-				room.setStateEvents(this.roomList.find((x) => x.roomId === roomId)?.stateEvents);
+				room.stateEvents = this.roomList.find((x) => x.roomId === roomId)?.stateEvents;
 			}
 
 			let lastReadMessageId = user.userId ? room?.getEventReadUpTo(user.userId, true) : undefined; // keep ignoreSynthesized true: it filters out non message readupto's that are generated by the js sdk
 			if (!lastReadMessageId && room) {
-				lastReadMessageId = (await pubhubs.client.createMessagesRequest(roomId, null, 1, Direction.Backward, room.getMessagesFilter())).chunk[0]
-					?.event_id;
+				lastReadMessageId = (await matrixService.createMessagesRequest(roomId, null, 1, Direction.Backward, room.messagesFilter)).chunk[0]?.event_id;
 			}
 			if (lastReadMessageId && room) {
 				await room.loadToEvent({
@@ -533,8 +535,8 @@ const useRooms = defineStore('rooms', {
 		ensureRoomFromSdk(roomId: string): boolean {
 			if (this.rooms[roomId]) return true;
 
-			const pubhubs = usePubhubsStore();
-			const matrixRoom = pubhubs.client.getRoom(roomId);
+			const matrixService = useMatrixService();
+			const matrixRoom = matrixService.getRoom(roomId);
 			if (!matrixRoom || matrixRoom.getMyMembership() !== 'join') return false;
 
 			const listEntry = this.roomList.find((r) => r.roomId === roomId);
@@ -554,7 +556,7 @@ const useRooms = defineStore('rooms', {
 		// add one room to the store upon initializing PubHubs
 		initRoomsWithMatrixRoom(matrixRoom: MatrixRoom, roomName: string | undefined, roomType: string, stateEvents: IStateEvent[]) {
 			if (!this.rooms[matrixRoom.roomId]) {
-				this.rooms[matrixRoom.roomId] = new Room(matrixRoom, roomType, stateEvents);
+				this.rooms[matrixRoom.roomId] = new PHRoom(matrixRoom, roomType, stateEvents);
 				if (roomName) {
 					this.rooms[matrixRoom.roomId].name = roomName;
 				}
@@ -615,7 +617,7 @@ const useRooms = defineStore('rooms', {
 
 		roomIsSecure(roomId: string): boolean {
 			const room = this.fetchRoomById(roomId);
-			return room?.getType() === RoomType.PH_MESSAGES_RESTRICTED;
+			return room?.type === RoomType.PH_MESSAGES_RESTRICTED;
 		},
 
 		// Resolves the server-notices once and caches it, since it never changes.
@@ -750,7 +752,8 @@ const useRooms = defineStore('rooms', {
 			// @ts-expect-error -- response type from synapse admin API is untyped
 			const deleted_id = response.delete_id;
 
-			this.room(room_id)?.setHidden(true);
+			const removedRoom = this.room(room_id);
+			if (removedRoom) removedRoom.isHidden = true;
 			this.setRoomListHidden(room_id, true);
 
 			this.publicRooms = this.publicRooms.filter((r: TPublicRoom) => r.room_id !== room_id);
@@ -767,7 +770,8 @@ const useRooms = defineStore('rooms', {
 			this.securedRooms = this.securedRooms.filter((r) => r.room_id !== deleted_id);
 			this.publicSecuredRoomMetadata.delete(deleted_id);
 			this.publicRooms = this.publicRooms.filter((r: TPublicRoom) => r.room_id !== deleted_id);
-			this.room(deleted_id)?.setHidden(true);
+			const removedRoom = this.room(deleted_id);
+			if (removedRoom) removedRoom.isHidden = true;
 			this.setRoomListHidden(deleted_id, true);
 			return deleted_id;
 		},
@@ -799,7 +803,7 @@ const useRooms = defineStore('rooms', {
 		},
 		// Steward room logic //
 
-		currentStewardRoom(roomId: string): Room | undefined {
+		currentStewardRoom(roomId: string): PHRoom | undefined {
 			const entry = this.joinedRoomListByType(RoomType.PH_MESSAGE_STEWARD_CONTACT).find((room) => room.name?.split(',')[0] === roomId);
 			if (!entry || !this.ensureRoomFromSdk(entry.roomId)) return undefined;
 			return this.rooms[entry.roomId];
@@ -815,17 +819,18 @@ const useRooms = defineStore('rooms', {
 		async createStewardRoomOrModify(roomId: string, stewardIds: Array<string>): Promise<void> {
 			const user = useUser();
 			const pubhubs = usePubhubsStore();
+			const matrixService = useMatrixService();
 			const dm = useDirectMessage();
-			const stewardRoom: Room | undefined = this.currentStewardRoom(roomId);
+			const stewardRoom: PHRoom | undefined = this.currentStewardRoom(roomId);
 
 			if (stewardRoom) {
-				const roomMembers: TRoomMember[] = stewardRoom.matrixRoom.getMembers();
+				const roomMembers: TRoomMember[] = stewardRoom.getMembers();
 				// If moderators are updated then update the moderators join and leave in the room.
 
 				roomMembers.forEach(async (member: TRoomMember) => {
 					if (this.room(roomId)?.getPowerLevel(member.userId) !== UserPowerLevel.Steward && member.userId !== user.userId) {
 						if (stewardRoom.getMember(member.userId)?.membership !== 'leave') {
-							await pubhubs.client.kick(stewardRoom.roomId, member.userId);
+							await matrixService.kick(stewardRoom.roomId, member.userId);
 						}
 					}
 					const roomUserId = roomMembers.map((member) => member.userId);
@@ -851,4 +856,4 @@ export { type TPublicRoom } from '@hub-client/models/rooms/TPublicRoom';
 export { type TRoomMember } from '@hub-client/models/rooms/TRoomMember';
 export { type SecuredRoomAttributes, type TSecuredRoom } from '@hub-client/models/rooms/TSecuredRoom';
 export { type TUser } from '@hub-client/models/users/TUser';
-export { Room, useRooms };
+export { PHRoom as Room, useRooms };

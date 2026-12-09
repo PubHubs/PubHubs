@@ -7,7 +7,8 @@ import { PubHubsStateEventType } from '@hub-client/logic/core/events';
 import { type TTimeoutEntry, type TTimeoutEventContent, type TTimeoutStateEvent } from '@hub-client/models/events/TTimeoutEvent';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+import { useMatrixService } from '@hub-client/services/matrix.service';
+
 import { useUser } from '@hub-client/stores/user';
 
 // Types
@@ -21,7 +22,6 @@ type TTimeoutInfo = {
 
 function useModerationTimeout(base: ReturnType<typeof useModerationBase>) {
 	// Stores
-	const pubhubsStore = usePubhubsStore();
 	const userStore = useUser();
 	const { getCurrentRoom } = base;
 
@@ -132,7 +132,7 @@ function useModerationTimeout(base: ReturnType<typeof useModerationBase>) {
 		};
 
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Custom PubHubs state event type
-		await pubhubsStore.client.sendStateEvent(roomId, PubHubsStateEventType.Timeout as any, content, '');
+		await useMatrixService().sendStateEvent(roomId, PubHubsStateEventType.Timeout as any, content);
 	};
 
 	const revokeTimeout = async (roomId: string, userId: string): Promise<void> => {
@@ -151,7 +151,7 @@ function useModerationTimeout(base: ReturnType<typeof useModerationBase>) {
 		};
 
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Custom PubHubs state event type
-		await pubhubsStore.client.sendStateEvent(roomId, PubHubsStateEventType.Timeout as any, content, '');
+		await useMatrixService().sendStateEvent(roomId, PubHubsStateEventType.Timeout as any, content);
 	};
 
 	const openTimeoutDialog = (roomId: string, memberId: string) => {

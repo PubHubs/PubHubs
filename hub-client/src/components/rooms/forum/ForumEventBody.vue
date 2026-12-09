@@ -7,15 +7,15 @@
 <script setup lang="ts">
 	import { computed } from 'vue';
 
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 
 	const props = defineProps<{
-		event: TimelineEvent;
+		event: PHEVENT;
 	}>();
 
 	const description = computed(() => {
-		if (props.event.matrixEvent.event.content?.ph_topic_body) return props.event.matrixEvent.event.content.ph_topic_body;
-		if (props.event.matrixEvent.event.content?.description) return props.event.matrixEvent.event.content.description;
+		if (props.event.event.content?.ph_topic_body) return props.event.event.content.ph_topic_body;
+		if (props.event.event.content?.description) return props.event.event.content.description;
 		return '';
 	});
 </script>

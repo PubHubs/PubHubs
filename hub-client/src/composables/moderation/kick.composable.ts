@@ -1,11 +1,8 @@
 import { reactive } from 'vue';
 
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 function useModerationKick() {
-	// Stores
-	const pubhubsStore = usePubhubsStore();
-
 	// Reactive state
 	const kickDialog = reactive<{
 		visible: boolean;
@@ -18,7 +15,7 @@ function useModerationKick() {
 	});
 
 	// Functions
-	const removeMember = (roomId: string, userId: string, reason: string) => pubhubsStore.client.kick(roomId, userId, reason);
+	const removeMember = (roomId: string, userId: string, reason: string) => useMatrixService().kick(roomId, userId, reason);
 
 	const openKickDialog = (roomId: string, memberId: string) => {
 		kickDialog.roomId = roomId;

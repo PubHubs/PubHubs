@@ -1,11 +1,12 @@
 // Packages
-import { TimelineEvent } from '../events/TimelineEvent';
-import { Direction, EventType, type MatrixClient, type MatrixEvent, type Thread, ThreadEvent } from 'matrix-js-sdk';
+import { PHEVENT } from '../events/PHEvent';
+import { EventType, type MatrixEvent, type Thread, ThreadEvent } from 'matrix-js-sdk';
 import { nextTick } from 'vue';
 
 import { Redaction, RelationType } from '@hub-client/models/constants';
 
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+import { useMatrixService } from '@hub-client/services/matrix.service';
+
 import { useRooms } from '@hub-client/stores/rooms';
 
 export default class TRoomThread {
@@ -53,13 +54,13 @@ export default class TRoomThread {
 	public async fetchEvents(): Promise<void> {
 		if (this.eventsFetched) return;
 
-		const client = usePubhubsStore().client as MatrixClient;
-		const matrixRoom = client.getRoom(this.roomId);
+		const matrixService = useMatrixService();
+		const matrixRoom = matrixService.getRoom(this.roomId);
 		if (!matrixRoom) return;
 
 		let from: string | undefined = undefined;
 		do {
-			const result = await client.relations(this.roomId, this.eventId, RelationType.Thread, null, { dir: Direction.Backward, from });
+			const result = await matrixService.relations(this.roomId, this.eventId, RelationType.Thread, from);
 			await matrixRoom.addLiveEvents(result.events, { addToState: false });
 			from = result.nextBatch ?? undefined;
 		} while (from);
@@ -84,10 +85,10 @@ export default class TRoomThread {
 	}
 
 	/**
-	 * Reads events from MatrixThread, maps to TimelineEvent
-	 * @returns Current ThreadEvents as TimelineEvent[]
+	 * Reads events from MatrixThread, maps to PHEVENT
+	 * @returns Current ThreadEvents as PHEVENT[]
 	 */
-	public getEvents(): TimelineEvent[] {
+	public getEvents(): PHEVENT[] {
 		if (!this.matrixThread) return [];
 
 		const events = this.matrixThread.liveTimeline
@@ -95,14 +96,14 @@ export default class TRoomThread {
 			.filter((event) => event.getContent()?.[RelationType.RelatesTo]?.[RelationType.RelType] !== RelationType.Replace);
 
 		const threadRoomId = this.matrixThread.roomId ?? '';
-		const timelineEvents = events.map((x) => new TimelineEvent({ matrixEvent: x, roomId: threadRoomId, inThread: true }));
+		const timelineEvents = events.map((x) => new PHEVENT({ matrixEvent: x, roomId: threadRoomId, inThread: true }));
 
 		// check for deletions
 		timelineEvents.forEach((event) => {
 			if (
 				this.redactedEvents.find(
 					(redacted) =>
-						redacted.event.content?.[Redaction.Redacts] === event.matrixEvent.event.event_id &&
+						redacted.event.content?.[Redaction.Redacts] === event.event.event_id &&
 						redacted.event.content?.[Redaction.Reason] === Redaction.DeletedFromThread,
 				)
 			) {
@@ -117,11 +118,7 @@ export default class TRoomThread {
 			0,
 			timelineEvents.filter(
 				(e) =>
-					!e.isDeleted &&
-					!e.matrixEvent.isRedacted() &&
-					e.matrixEvent.getType() !== EventType.Reaction &&
-					e.matrixEvent.getType() !== EventType.RoomRedaction &&
-					e.matrixEvent.event.event_id !== this.eventId,
+					!e.isDeleted && !e.isRedacted && e.type !== EventType.Reaction && e.type !== EventType.RoomRedaction && e.event.event_id !== this.eventId,
 			).length,
 		);
 		rooms.setThreadLength(this.matrixThread.roomId, this.eventId, this.length);
@@ -160,9 +157,9 @@ export default class TRoomThread {
 	 * Sorts an array of events by localTimestamp
 	 * @param events - Array to sort
 	 */
-	private sortThreadEvents(events: TimelineEvent[]): TimelineEvent[] {
+	private sortThreadEvents(events: PHEVENT[]): PHEVENT[] {
 		events.sort((a, b) => {
-			return a.matrixEvent.localTimestamp - b.matrixEvent.localTimestamp;
+			return a.localTimestamp - b.localTimestamp;
 		});
 		return events;
 	}

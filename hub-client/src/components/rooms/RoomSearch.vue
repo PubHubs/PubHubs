@@ -130,7 +130,7 @@
 	import { createLogger } from '@hub-client/logic/logging/Logger';
 
 	// Models
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { type TSearchResult } from '@hub-client/models/search/TSearch';
 
 	// Stores
@@ -139,7 +139,7 @@
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		room: Room;
+		room: PHRoom;
 	}>();
 	const emit = defineEmits<{
 		(e: 'scrollToEventId', payload: { eventId: string; threadId?: string }): void;
@@ -270,7 +270,7 @@
 	}
 
 	function searchLocalTimeline(term: string): TSearchResult[] {
-		const events = props.room.getLiveTimelineEvents();
+		const events = props.room.liveTimelineEvents;
 		const results: TSearchResult[] = [];
 
 		for (const event of events) {
@@ -282,12 +282,12 @@
 
 			results.push({
 				rank: 0,
-				event_id: event.getId() ?? '',
-				event_threadId: event.getThread()?.id,
-				event_type: event.getType(),
+				event_id: event.id ?? '',
+				event_threadId: event.threadId,
+				event_type: event.type,
 				event_body: snippet,
-				event_sender: event.getSender() ?? '',
-				event_timestamp: event.getTs(),
+				event_sender: event.sender ?? '',
+				event_timestamp: event.timestamp,
 			});
 		}
 

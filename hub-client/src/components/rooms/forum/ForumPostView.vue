@@ -44,11 +44,11 @@
 						/>
 						<span class="text-label-tiny text-on-surface-dim gap-050 inline-flex items-center">
 							<EventTime
-								:timestamp="rootEvent.matrixEvent.getTs()"
+								:timestamp="rootEvent.timestamp"
 								:show-date="true"
 							/>
 							<EventTime
-								:timestamp="rootEvent.matrixEvent.getTs()"
+								:timestamp="rootEvent.timestamp"
 								:show-date="false"
 							/>
 						</span>
@@ -57,7 +57,7 @@
 							class="text-accent-primary hover:bg-accent-primary hover:text-on-accent-primary focus-visible:outline-accent-primary p-050 ml-auto flex cursor-pointer items-center justify-center rounded-md focus-visible:outline-2"
 							type="button"
 							:title="$t('message.context_menu')"
-							@click.stop="openMenu($event, postMenuItems, rootEvent.matrixEvent.getId())"
+							@click.stop="openMenu($event, postMenuItems, rootEvent.id)"
 						>
 							<Icon type="dots-three-vertical" />
 						</button>
@@ -77,7 +77,7 @@
 
 					<ForumThreadDialog
 						:id="room.roomId"
-						:event="rootEvent.matrixEvent.event as TMessageEvent"
+						:event="rootEvent.event as TMessageEvent"
 						:open="editingTopic"
 						@update:open="editingTopic = $event"
 					/>
@@ -110,7 +110,7 @@
 				>
 					<li
 						v-for="node in commentTree"
-						:key="node.event.matrixEvent.event.event_id"
+						:key="node.event.event.event_id"
 					>
 						<ForumComment
 							:node="node"
@@ -191,10 +191,10 @@
 	// Models
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	import { RelationType } from '@hub-client/models/constants';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 	import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
 	import { type ForumCommentNode } from '@hub-client/models/forum/TForumComment';
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -203,7 +203,7 @@
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		room: Room;
+		room: PHRoom;
 		topicId: string;
 		// A comment to jump to, e.g. a search hit inside this post
 		eventIdToScroll?: string;
@@ -228,7 +228,7 @@
 	// Comments already on screen; anything outside it that is yours is a comment you just posted
 	const knownCommentIds = new Set<string>();
 	let commentsSeeded = false;
-	const threadEvents: TimelineEvent[] = shallowReactive<TimelineEvent[]>([]);
+	const threadEvents: PHEVENT[] = shallowReactive<PHEVENT[]>([]);
 	const loadingEvents = ref(false);
 	const activeReactionPanel = ref<string | null>(null);
 	const showConfirmDelMsgDialog = ref(false);
@@ -236,15 +236,15 @@
 	const editingTopic = ref(false);
 
 	const rootEvent = computed(() => props.room.getCurrentThreadRoot());
-	const sender = computed(() => rootEvent.value!.matrixEvent.getSender()!);
-	const title = computed(() => rootEvent.value?.matrixEvent.event.content?.body ?? '');
+	const sender = computed(() => rootEvent.value!.sender!);
+	const title = computed(() => rootEvent.value?.event.content?.body ?? '');
 
 	const nrOfComments = computed(() => {
 		return rooms.threadLengths[props.room.roomId]?.[props.topicId] ?? comments.value.length;
 	});
 
 	const comments = computed(() => {
-		return threadEvents.filter((event) => event.matrixEvent.getType() !== EventType.Reaction && event.matrixEvent.getId() !== props.topicId);
+		return threadEvents.filter((event) => event.type !== EventType.Reaction && event.id !== props.topicId);
 	});
 
 	/**
@@ -252,11 +252,11 @@
 	 * other Matrix clients attach to every thread message do not count as explicit replies, so a
 	 * reply to the post itself has no parent comment.
 	 */
-	function parentCommentId(event: TimelineEvent): string | undefined {
-		const relatesTo = event.matrixEvent.getContent()[RelationType.RelatesTo];
+	function parentCommentId(event: PHEVENT): string | undefined {
+		const relatesTo = event.getContent()[RelationType.RelatesTo];
 		if (relatesTo?.is_falling_back === true) return undefined;
 		const inReplyToId = relatesTo?.[RelationType.InReplyTo]?.[RelationType.EventId];
-		return inReplyToId && inReplyToId !== event.matrixEvent.getId() ? inReplyToId : undefined;
+		return inReplyToId && inReplyToId !== event.id ? inReplyToId : undefined;
 	}
 
 	/**
@@ -267,7 +267,7 @@
 	const commentTree = computed<ForumCommentNode[]>(() => {
 		const nodes = new Map<string, ForumCommentNode>();
 		for (const event of comments.value) {
-			nodes.set(event.matrixEvent.getId()!, { event, children: [] });
+			nodes.set(event.id!, { event, children: [] });
 		}
 		const topLevel: ForumCommentNode[] = [];
 		for (const node of nodes.values()) {
@@ -286,11 +286,11 @@
 	function pruneDeleted(nodes: ForumCommentNode[]): ForumCommentNode[] {
 		return nodes
 			.map((node) => ({ ...node, children: pruneDeleted(node.children) }))
-			.filter((node) => node.children.length > 0 || (!node.event.isDeleted && !node.event.matrixEvent.isRedacted()));
+			.filter((node) => node.children.length > 0 || (!node.event.isDeleted && !node.event.isRedacted));
 	}
 
 	function byTime(a: ForumCommentNode, b: ForumCommentNode): number {
-		return a.event.matrixEvent.getTs() - b.event.matrixEvent.getTs();
+		return a.event.timestamp - b.event.timestamp;
 	}
 
 	/**
@@ -319,7 +319,7 @@
 		const ranks = sortRanks.value;
 		if (ranks) {
 			const unranked = topLevel ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER;
-			const rankOf = (node: ForumCommentNode) => ranks.get(node.event.matrixEvent.getId()!) ?? unranked;
+			const rankOf = (node: ForumCommentNode) => ranks.get(node.event.id!) ?? unranked;
 			nodes.sort((a, b) => {
 				const rankA = rankOf(a);
 				const rankB = rankOf(b);
@@ -338,20 +338,20 @@
 		// Score every comment once, rather than re-scanning its votes on each comparison
 		const scores = new Map<string, number>();
 		for (const comment of comments.value) {
-			const eventId = comment.matrixEvent.getId()!;
+			const eventId = comment.id!;
 			scores.set(eventId, getVoteScore(props.room, eventId));
 		}
 
 		// Best comments first on every level; equally voted comments stay in conversation order
 		const byVotes = (a: ForumCommentNode, b: ForumCommentNode): number => {
-			return (scores.get(b.event.matrixEvent.getId()!) ?? 0) - (scores.get(a.event.matrixEvent.getId()!) ?? 0) || byTime(a, b);
+			return (scores.get(b.event.id!) ?? 0) - (scores.get(a.event.id!) ?? 0) || byTime(a, b);
 		};
 
 		const ranks = new Map<string, number>();
 		let counter = 0;
 		const walk = (nodes: ForumCommentNode[]) => {
 			for (const node of [...nodes].sort(byVotes)) {
-				ranks.set(node.event.matrixEvent.getId()!, counter++);
+				ranks.set(node.event.id!, counter++);
 				walk(node.children);
 			}
 		};
@@ -361,7 +361,7 @@
 
 	// Changes whenever any comment gains or loses a vote; used to detect when votes settled
 	const voteSignature = computed(() => {
-		return comments.value.reduce((sum, comment) => sum + getVoteEvents(props.room, comment.matrixEvent.getId()!).length, 0);
+		return comments.value.reduce((sum, comment) => sum + getVoteEvents(props.room, comment.id!).length, 0);
 	});
 
 	watch([loadingEvents, voteSignature], () => {
@@ -396,9 +396,9 @@
 		const root = rootEvent.value;
 		if (!root) return [];
 		const items: MenuItem[] = [];
-		const postSender = root.matrixEvent.getSender();
+		const postSender = root.sender;
 		// Editing the topic (title + description together) goes through the same form as creating one.
-		if (settings.isFeatureEnabled(FeatureFlag.editMessages) && postSender === user.userId && !root.matrixEvent.isRedacted()) {
+		if (settings.isFeatureEnabled(FeatureFlag.editMessages) && postSender === user.userId && !root.isRedacted) {
 			items.push({
 				label: t('message.forum.edit_thread'),
 				icon: 'pencil-simple',
@@ -417,7 +417,7 @@
 				label: t('menu.delete_message'),
 				icon: 'trash',
 				variant: ContextVariant.delicate,
-				onClick: () => confirmDeleteMessage(root.matrixEvent.event as TMessageEvent),
+				onClick: () => confirmDeleteMessage(root.event as TMessageEvent),
 			});
 		}
 		return items;
@@ -447,7 +447,7 @@
 
 	onUnmounted(() => {
 		clearSettleTimers();
-		if (props.room.getCurrentThreadId() === props.topicId) {
+		if (props.room.currentThreadId === props.topicId) {
 			props.room.setCurrentThreadId(undefined);
 		}
 	});
@@ -477,11 +477,11 @@
 	 * which would otherwise scroll and highlight the same comment twice.
 	 */
 	function revealOwnNewComment() {
-		const settled = comments.value.filter((comment) => comment.matrixEvent.status === null);
-		const mine = settled.filter((comment) => !knownCommentIds.has(comment.matrixEvent.getId()!) && comment.matrixEvent.getSender() === user.userId);
+		const settled = comments.value.filter((comment) => comment.status === null);
+		const mine = settled.filter((comment) => !knownCommentIds.has(comment.id!) && comment.sender === user.userId);
 		const isFirstLoad = !commentsSeeded;
 
-		settled.forEach((comment) => knownCommentIds.add(comment.matrixEvent.getId()!));
+		settled.forEach((comment) => knownCommentIds.add(comment.id!));
 		commentsSeeded = true;
 
 		// On opening the post every comment is new; only later arrivals are worth jumping to
@@ -490,7 +490,7 @@
 		const newest = mine.filter((comment) => !parentCommentId(comment)).pop();
 		if (!newest) return;
 
-		nextTick(() => scrollToComment(newest.matrixEvent.getId()!));
+		nextTick(() => scrollToComment(newest.id!));
 	}
 
 	function backToFeed() {

@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 // Models
-import Room from '@hub-client/models/rooms/Room';
+import Room from '@hub-client/models/rooms/PHRoom';
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 
 // Stores
@@ -17,18 +17,12 @@ import { useRooms } from '@hub-client/stores/rooms';
  * This way we don't have to spin up the whole matrix-js-sdk when testing (but we don't test matrix-js-sdk's behaviour).
  */
 class MockedMatrixRoom {
-	public client: any;
 	public roomId: string;
 	public name: string;
 	private type: RoomType;
 	public stateEvents: [];
 
 	constructor(roomId: string, type: RoomType = RoomType.PH_MESSAGES_DM) {
-		this.client = {
-			getUserId: () => {
-				return 'A1';
-			},
-		};
 		this.roomId = roomId;
 		this.name = roomId;
 		this.type = type;

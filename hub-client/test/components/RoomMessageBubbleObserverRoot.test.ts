@@ -11,7 +11,7 @@ import RoomMessageBubble from '@hub-client/components/rooms/RoomMessageBubble.vu
 import { timelineScrollRootKey } from '@hub-client/composables/useTimelineScroll';
 
 // Models
-import { TimelineEvent } from '@hub-client/models/events/TimelineEvent';
+import { PHEVENT } from '@hub-client/models/events/PHEvent';
 import type { Room } from '@hub-client/models/rooms/Room';
 
 // Stores
@@ -39,7 +39,7 @@ vi.stubGlobal(
 );
 
 // Built from the prototype like in RoomMessageBubbleVideoCall.test.ts: only `instanceof` and `.matrixEvent.event` matter
-function makeTimelineEvent(): TimelineEvent {
+function makeTimelineEvent(): PHEVENT {
 	const rawEvent = {
 		event_id: EVENT_ID,
 		room_id: ROOM_ID,
@@ -49,26 +49,26 @@ function makeTimelineEvent(): TimelineEvent {
 		content: { msgtype: 'm.text', body: 'Hello' },
 	};
 
-	return Object.assign(Object.create(TimelineEvent.prototype), {
+	return Object.assign(Object.create(PHEVENT.prototype), {
 		matrixEvent: { event: rawEvent, getContent: () => rawEvent.content, getId: () => EVENT_ID },
 		roomId: ROOM_ID,
 		_isDeleted: false,
-	}) as TimelineEvent;
+	}) as PHEVENT;
 }
 
 function mountBubble(scrollRoot?: HTMLElement, attachTo?: HTMLElement) {
 	const pinia = createTestingPinia({
 		createSpy: vi.fn,
-		initialState: { user: { userId: '@me:example.org', client: { getUser: () => undefined } } },
+		initialState: { user: { userId: '@me:example.org' } },
 	});
 
 	const room = {
 		roomId: ROOM_ID,
 		getHideState: () => false,
 		getPowerLevel: () => 0,
-		getType: () => 'ph.messages.default',
-		isDirectMessageRoom: () => false,
-		isForumRoom: () => false,
+		type: 'ph.messages.default',
+		isDirectMessageRoom: false,
+		isForumRoom: false,
 		setCurrentThreadId: () => undefined,
 		getVerifications: () => [],
 	} as unknown as Room;

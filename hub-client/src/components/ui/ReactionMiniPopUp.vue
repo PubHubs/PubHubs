@@ -49,11 +49,11 @@
 	// Components
 	import EmojiPicker from '@hub-client/components/ui/EmojiPicker.vue';
 
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	import { useUser } from '@hub-client/stores/user';
 
-	const props = defineProps<{ eventId: string; room: Room }>();
+	const props = defineProps<{ eventId: string; room: PHRoom }>();
 	const emit = defineEmits<{ (e: 'emojiSelected', emoji: string): void; (e: 'closePanel'): void }>();
 	const user = useUser();
 	const emojiPanel = ref(false);
@@ -82,7 +82,7 @@
 			(event) =>
 				event.getContent()['m.relates_to']?.event_id === props.eventId &&
 				event.getContent()['m.relates_to']?.key === emoji &&
-				event.getSender() === user.userId,
+				event.sender === user.userId,
 		);
 	}
 </script>
