@@ -1,8 +1,9 @@
 // Packages
 import { UserId } from '@matrix-org/matrix-sdk-crypto-wasm';
-import { type MatrixClient } from 'matrix-js-sdk';
 
 import { createLogger } from '@hub-client/logic/logging/Logger';
+
+import { type MatrixClient } from '@hub-client/models/matrix/TMatrix';
 
 const logger = createLogger('Videocall');
 

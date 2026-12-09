@@ -1,5 +1,4 @@
 // Packages
-import { Direction, EventType, Filter } from 'matrix-js-sdk';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
@@ -11,11 +10,12 @@ import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 import { APIService } from '@hub-client/logic/core/apiService';
 import { router } from '@hub-client/logic/core/router';
 import { createLogger } from '@hub-client/logic/logging/Logger';
-import { type PowerLevelsContent, findPowerLevelsContent, powerLevelOf, stateEventPowerLevel } from '@hub-client/logic/utils/powerLevelUtils';
+import { findPowerLevelsContent, powerLevelOf, stateEventPowerLevel } from '@hub-client/logic/utils/powerLevelUtils';
 import { RoleInvitationStatus, type TRoleInvitation, parseRoleInvitations, redactRoleInvitation } from '@hub-client/logic/utils/roleInvitationUtils';
 
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
+import { Direction, EventType, Filter, type RoomPowerLevelsEventContent } from '@hub-client/models/matrix/TMatrix';
 import { DirectRooms, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -410,7 +410,7 @@ function useManageRoles() {
 	/**
 	 * The power level the current user needs in the room to change the given role.
 	 */
-	const requiredPowerLevel = (entry: TRoleEntry, content: PowerLevelsContent): number => {
+	const requiredPowerLevel = (entry: TRoleEntry, content: RoomPowerLevelsEventContent): number => {
 		// Matrix only lets someone change the level of a user below their own, so demoting another steward takes a room admin
 		if (entry.type === 'active-steward' && entry.userId !== userStore.userId) return UserPowerLevel.Admin;
 		// The hub's spam checker rejects power level changes from anyone below steward

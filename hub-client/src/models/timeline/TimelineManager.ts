@@ -1,5 +1,5 @@
 // Packages
-import { Direction, EventTimeline, EventType, Filter, type IRoomEvent, type MatrixEvent, MsgType } from 'matrix-js-sdk';
+import { Direction, EventTimeline, EventType, Filter, type IEvent, type IRoomEvent, type MatrixEvent, MsgType } from '../matrix/TMatrix';
 import { shallowReactive } from 'vue';
 
 // Stores
@@ -12,7 +12,6 @@ import { createLogger } from '@hub-client/logic/logging/Logger';
 // Models
 import { MatrixEventType, Redaction, type RelatedEventsOptions, RelationType, SystemDefaults } from '@hub-client/models/constants';
 import { PHEVENT } from '@hub-client/models/events/PHEvent';
-import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 import { type TExpertVerificationMessageContent } from '@hub-client/models/events/TExpertEvent';
 import { editedContent } from '@hub-client/models/events/edits';
 import { isVisibleEvent } from '@hub-client/models/events/isVisibleEvent';
@@ -164,7 +163,7 @@ class TimelineManager {
 	 * @param event event to check
 	 * @returns true if the event should be visible, false otherwise
 	 */
-	public isVisibleEvent(event: Partial<TBaseEvent>): boolean {
+	public isVisibleEvent(event: Partial<IEvent>): boolean {
 		return isVisibleEvent(event, this.user.userId);
 	}
 

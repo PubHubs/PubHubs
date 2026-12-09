@@ -1,5 +1,4 @@
-// Packages
-import { type IStateEvent } from 'matrix-js-sdk';
+import { type IStateEvent } from '../matrix/TMatrix';
 
 // Types (all: internal and freely added)
 enum RoomType {

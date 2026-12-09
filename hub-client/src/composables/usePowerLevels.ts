@@ -1,7 +1,8 @@
 // Logic
-import { type PowerLevelsUsers, findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
+import { findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
 
 // Models
+import { type RoomPowerLevelsEventContent } from '@hub-client/models/matrix/TMatrix';
 import { DirectRooms, type RoomListRoom, type RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -17,7 +18,7 @@ const usePowerLevels = () => {
 	const roomsStore = useRooms();
 	const userStore = useUser();
 
-	const powerLevelsContent = (roomId: string): PowerLevelsUsers | undefined =>
+	const powerLevelsContent = (roomId: string): RoomPowerLevelsEventContent | undefined =>
 		roomsStore.room(roomId)?.getPowerLevelsContent() ?? findPowerLevelsContent(roomsStore.roomList.find((entry) => entry.roomId === roomId)?.stateEvents);
 
 	/**

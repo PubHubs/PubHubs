@@ -136,7 +136,6 @@
 </template>
 
 <script lang="ts" setup>
-	import { EventType, NotificationCountType } from 'matrix-js-sdk';
 	import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 
 	// Components
@@ -175,6 +174,7 @@
 	import { useRooms } from '@hub-client/stores/rooms';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { EventType, NotificationCountType } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps({
 		room: {

@@ -7,7 +7,7 @@ import {
 	type MatrixEvent,
 	type Room as MatrixRoom,
 	type Thread,
-} from 'matrix-js-sdk';
+} from '../matrix/TMatrix';
 
 import { Events } from '@hub-client/logic/core/events';
 

@@ -1,7 +1,8 @@
-import { KnownMembership } from 'matrix-js-sdk';
 import { computed, reactive } from 'vue';
 
 import { type useModerationBase } from '@hub-client/composables/moderation/base.composable';
+
+import { KnownMembership } from '@hub-client/models/matrix/TMatrix';
 
 import { useMatrixService } from '@hub-client/services/matrix.service';
 
@@ -31,7 +32,7 @@ function useModerationRedCard(base: ReturnType<typeof useModerationBase>) {
 
 	const revokedRedCardMembers = computed(() =>
 		membershipEvents.value
-			.filter((event) => event.unsigned.prev_content?.membership === KnownMembership.Ban)
+			.filter((event) => event.unsigned?.prev_content?.membership === KnownMembership.Ban)
 			.map((event) => {
 				return { userId: event.state_key, reason: event.content.reason };
 			}),

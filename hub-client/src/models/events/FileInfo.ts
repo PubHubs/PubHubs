@@ -1,4 +1,4 @@
-import { type MsgType } from 'matrix-js-sdk';
+import { type MsgType } from '../matrix/TMatrix';
 
 export interface FileInfo {
 	mxcUrl: string;

@@ -72,7 +72,6 @@
 </template>
 
 <script setup lang="ts">
-	import { type MsgType } from 'matrix-js-sdk';
 	import { type PropType, computed, onBeforeUnmount, ref, watch } from 'vue';
 
 	import Icon from '@hub-client/components/elements/Icon.vue';
@@ -82,6 +81,7 @@
 	import { BlobManager } from '@hub-client/logic/core/blobManager';
 	import filters from '@hub-client/logic/core/filters';
 	import { type useMessageInput } from '@hub-client/logic/messageInput';
+	import { type MsgType } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps({
 		messageInput: {

@@ -25,7 +25,7 @@
 			</div>
 		</div>
 		<RoomBadge
-			:room-id="event.room_id"
+			:room-id="event.room_id ?? ''"
 			:user="userId ? userId : event.sender"
 		/>
 		<div class="py-050 px-200">

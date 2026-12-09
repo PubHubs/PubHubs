@@ -1,4 +1,10 @@
-// Packages
+// Logic
+import { trackCallMembers } from '@hub-client/logic/core/trackCallMembers';
+import { createLogger } from '@hub-client/logic/logging/Logger';
+import { MainRoomSubscription, RoomLists, SyncProfile, makeMainRoomSubscriptionName, roomListsForProfile } from '@hub-client/logic/matrix.logic.js';
+
+// Models
+import { MatrixType, SlidingSyncOptions, SystemDefaults } from '@hub-client/models/constants';
 import {
 	ClientPrefix,
 	Direction,
@@ -11,33 +17,25 @@ import {
 	type ISearchResults,
 	type ISendEventResponse,
 	type IStateEvent,
+	type MSC3575List,
+	type MSC3575RoomData,
+	type MSC3575SlidingSyncResponse,
 	type MatrixClient,
 	type MatrixEvent,
+	type MatrixRTCSession,
 	type Room as MatrixRoom,
 	type User as MatrixUser,
 	Method,
 	type PushRuleKind,
+	ReceiptType,
 	RoomEvent,
-} from 'matrix-js-sdk';
-import { ReceiptType } from 'matrix-js-sdk/lib/@types/read_receipts';
-import { type MatrixRTCSession } from 'matrix-js-sdk/lib/matrixrtc/MatrixRTCSession';
-import {
-	type MSC3575List,
-	type MSC3575RoomData,
-	type MSC3575SlidingSyncResponse,
+	type RoomMessageEventContent,
 	SlidingSync,
 	SlidingSyncEvent,
 	SlidingSyncState,
-} from 'matrix-js-sdk/lib/sliding-sync';
-import { type RoomMessageEventContent, type StateEvents, type TimelineEvents } from 'matrix-js-sdk/lib/types';
-
-// Logic
-import { trackCallMembers } from '@hub-client/logic/core/trackCallMembers';
-import { createLogger } from '@hub-client/logic/logging/Logger';
-import { MainRoomSubscription, RoomLists, SyncProfile, makeMainRoomSubscriptionName, roomListsForProfile } from '@hub-client/logic/matrix.logic.js';
-
-// Models
-import { MatrixType, SlidingSyncOptions, SystemDefaults } from '@hub-client/models/constants';
+	type StateEvents,
+	type TimelineEvents,
+} from '@hub-client/models/matrix/TMatrix';
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { DirectRooms } from '@hub-client/models/rooms/TBaseRoom';
 

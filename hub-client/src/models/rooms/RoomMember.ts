@@ -1,26 +1,9 @@
-// Packages
-import { type KnownMembership, type RoomMember as MatrixRoomMember } from 'matrix-js-sdk';
-
 // Composables
+import { type IStateEvent, type RoomMember as MatrixRoomMember, type RoomMemberEventContent } from '../matrix/TMatrix';
+
 import { useMatrixFiles } from '@hub-client/composables/useMatrixFiles';
 
-export type RoomMemberStateEvent = {
-	type: string;
-	sender: string;
-	content: {
-		displayname?: string;
-		membership: string;
-		reason: string;
-	};
-	state_key: string;
-	origin_server_ts: number;
-	unsigned: {
-		age: number;
-		prev_content?: { membership: KnownMembership; reason: string };
-		prev_sender: string;
-	};
-	event_id: string;
-};
+export type RoomMemberStateEvent = IStateEvent & { content: RoomMemberEventContent };
 
 export default class RoomMember {
 	private matrixRoomMember: MatrixRoomMember;

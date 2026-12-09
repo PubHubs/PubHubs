@@ -306,8 +306,6 @@
 <script setup lang="ts">
 	// Packages
 	import { useDebounceFn } from '@vueuse/core';
-	// Models
-	import { MsgType } from 'matrix-js-sdk';
 	import { setTimeout } from 'node:timers';
 	import { type PropType, computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
@@ -366,6 +364,7 @@
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
 	import useVideoCall from '@hub-client/stores/videoCall';
+	import { MsgType } from '@hub-client/models/matrix/TMatrix';
 
 	// Props
 	const props = defineProps({

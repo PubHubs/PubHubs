@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 // Stores
 import { SystemDefaults } from '@hub-client/models/constants';
+import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
 
 // Services
 import { initMatrixService } from '@hub-client/services/matrix.service';
 
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
+import { useUser } from '@hub-client/stores/user';
 
 describe('PubHubs Store', () => {
 	beforeEach(() => {
@@ -212,6 +214,27 @@ describe('PubHubs Store', () => {
 
 			expect(content).toHaveProperty('body', source);
 			expect(content).not.toHaveProperty('formatted_body');
+		});
+
+		const replyTo = (sender: string, mentioned: string[]) =>
+			({
+				event_id: '$original',
+				sender,
+				content: { msgtype: 'm.text', body: 'original', 'm.mentions': { user_ids: mentioned } },
+			}) as unknown as TMessageEvent;
+
+		test('a reply mentions the original sender and the users they mentioned', async () => {
+			useUser().setUserId('@me:hub');
+			const content = await usePubhubsStore()._constructMessageContent('reply', undefined, replyTo('@alice:hub', ['@bob:hub', '@alice:hub']));
+
+			expect(content['m.mentions'].user_ids).toEqual(['@bob:hub', '@alice:hub']);
+		});
+
+		test('a reply does not mention yourself', async () => {
+			useUser().setUserId('@me:hub');
+			const content = await usePubhubsStore()._constructMessageContent('reply', undefined, replyTo('@me:hub', ['@bob:hub']));
+
+			expect(content['m.mentions'].user_ids).toEqual(['@bob:hub']);
 		});
 	});
 });

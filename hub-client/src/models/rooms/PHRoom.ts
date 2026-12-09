@@ -1,24 +1,5 @@
 // Packages
 import { VotingWidgetType } from '../events/voting/VotingTypes';
-import {
-	type Direction,
-	EventTimeline,
-	type EventTimelineSet,
-	EventType,
-	type Filter,
-	type IStateEvent,
-	MatrixEvent,
-	type RoomMember as MatrixRoomMember,
-	MsgType,
-	NotificationCountType,
-	ReceiptType,
-	type Room,
-	RoomEvent,
-	type Thread,
-} from 'matrix-js-sdk';
-import { type CachedReceipt, type WrappedReceipt } from 'matrix-js-sdk/lib/@types/read_receipts';
-import { type MatrixRTCSession } from 'matrix-js-sdk/lib/matrixrtc/MatrixRTCSession';
-import { type MSC3575RoomData as SlidingSyncRoomData } from 'matrix-js-sdk/lib/sliding-sync';
 
 // Composables
 import { useMatrixFiles } from '@hub-client/composables/useMatrixFiles';
@@ -27,7 +8,7 @@ import { useMatrixFiles } from '@hub-client/composables/useMatrixFiles';
 import { api_synapse } from '@hub-client/logic/core/api';
 import { PubHubsMgType, VideocallStateType } from '@hub-client/logic/core/events';
 import { createLogger } from '@hub-client/logic/logging/Logger';
-import { type PowerLevelsUsers, findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
+import { findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
 import { mergeStateEvents } from '@hub-client/logic/utils/roomUtils';
 
 // Models
@@ -38,6 +19,27 @@ import { type TTimeoutStateEvent } from '@hub-client/models/events/TTimeoutEvent
 import { type TYellowCardAcceptedContent, type TYellowCardStateEvent } from '@hub-client/models/events/TYellowCardEvent';
 import { isVisibleEvent } from '@hub-client/models/events/isVisibleEvent';
 import { type TCurrentEvent } from '@hub-client/models/events/types';
+import {
+	type CachedReceipt,
+	type Direction,
+	EventTimeline,
+	type EventTimelineSet,
+	EventType,
+	type Filter,
+	type IStateEvent,
+	type MSC3575RoomData,
+	MatrixEvent,
+	type MatrixRTCSession,
+	type RoomMember as MatrixRoomMember,
+	MsgType,
+	NotificationCountType,
+	ReceiptType,
+	type Room,
+	RoomEvent,
+	type RoomPowerLevelsEventContent,
+	type Thread,
+	type WrappedReceipt,
+} from '@hub-client/models/matrix/TMatrix';
 import RoomMember, { type RoomMemberStateEvent } from '@hub-client/models/rooms/RoomMember';
 import { RoomType, type UnreadState } from '@hub-client/models/rooms/TBaseRoom';
 import { type TRoomMember } from '@hub-client/models/rooms/TRoomMember';
@@ -226,10 +228,14 @@ export default class PHRoom {
 	 * Sliding-sync state is the source of power levels. The SDK state is only consulted for rooms
 	 * created without it (e.g. directly after a join), until the next sync fills stateEvents.
 	 */
-	public getPowerLevelsContent(): PowerLevelsUsers | undefined {
+	public getPowerLevelsContent(): RoomPowerLevelsEventContent | undefined {
 		return (
 			findPowerLevelsContent(this.stateEvents) ??
-			this.matrixRoom.getLiveTimeline().getState(EventTimeline.FORWARDS)?.getStateEvents(EventType.RoomPowerLevels, '')?.getContent<PowerLevelsUsers>()
+			this.matrixRoom
+				.getLiveTimeline()
+				.getState(EventTimeline.FORWARDS)
+				?.getStateEvents(EventType.RoomPowerLevels, '')
+				?.getContent<RoomPowerLevelsEventContent>()
 		);
 	}
 
@@ -744,7 +750,7 @@ export default class PHRoom {
 		return this.timelineManager.initFileLibrary();
 	}
 
-	public loadFromSlidingSync(roomData: SlidingSyncRoomData) {
+	public loadFromSlidingSync(roomData: MSC3575RoomData) {
 		this.syncDataReceived = true;
 		if (roomData.required_state && roomData.required_state.length > 0) {
 			mergeStateEvents(roomData.required_state, this.stateEvents);

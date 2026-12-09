@@ -1,5 +1,4 @@
 // Packages
-import { Direction, EventType, Filter } from 'matrix-js-sdk';
 import { type MaybeRefOrGetter, computed, ref, toValue, watch } from 'vue';
 
 // Composables
@@ -17,6 +16,7 @@ import {
 
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
+import { Direction, EventType, Filter } from '@hub-client/models/matrix/TMatrix';
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 

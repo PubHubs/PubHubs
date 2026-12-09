@@ -1,9 +1,9 @@
 // Packages
-import { Direction } from 'matrix-js-sdk';
 import { type Ref, computed, nextTick, onBeforeUnmount, ref } from 'vue';
 
 // Models
 import { SystemDefaults, TimelineScrollConstants } from '@hub-client/models/constants';
+import { Direction } from '@hub-client/models/matrix/TMatrix';
 import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 const { PAGINATION_COOLDOWN, SCROLL_THRESHOLD } = TimelineScrollConstants;

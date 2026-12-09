@@ -19,7 +19,6 @@ import {
 	createLocalVideoTrack,
 	isE2EESupported,
 } from 'livekit-client';
-import { type MatrixRTCSession } from 'matrix-js-sdk/lib/matrixrtc/MatrixRTCSession';
 import { defineStore } from 'pinia';
 import { markRaw } from 'vue';
 
@@ -29,9 +28,10 @@ import { VideocallStateType } from '@hub-client/logic/core/events';
 import { MatrixKeyProvider } from '@hub-client/logic/core/matrixKeyProvider';
 import { router } from '@hub-client/logic/core/router';
 import { createLogger } from '@hub-client/logic/logging/Logger';
-import { type PowerLevelsContent, powerLevelOf, stateEventPowerLevel } from '@hub-client/logic/utils/powerLevelUtils';
+import { powerLevelOf, stateEventPowerLevel } from '@hub-client/logic/utils/powerLevelUtils';
 
 import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
+import { type MatrixRTCSession } from '@hub-client/models/matrix/TMatrix';
 import { type TDecryptionState } from '@hub-client/models/videocall/TVideoCall';
 
 import { useMatrixService } from '@hub-client/services/matrix.service';
@@ -139,7 +139,7 @@ const useVideoCall = defineStore('videoCall', {
 		/** Old rooms may lack a call.member powerlevel, a normal user then gets a 403 error and stays invisible in the call */
 		insufficientPowerlevel(): boolean {
 			const currentRoom = useRooms().currentRoom;
-			const content = currentRoom?.getPowerLevelsContent() as PowerLevelsContent | undefined;
+			const content = currentRoom?.getPowerLevelsContent();
 			// Unknown power levels: don't block, joining would fail the same way as before
 			if (!currentRoom || !content) return false;
 			const userId = useMatrixService().userId;

@@ -1,11 +1,10 @@
 // Packages
-import { EventType, type MatrixEvent, MsgType } from 'matrix-js-sdk';
-
 import { EventTimeLineHandler } from '@hub-client/logic/core/eventTimeLineHandler';
 
 import { MatrixEventType } from '@hub-client/models/constants';
 // Models
 import { type TEvent } from '@hub-client/models/events/TEvent';
+import { EventType, type MatrixEvent, MsgType } from '@hub-client/models/matrix/TMatrix';
 
 // Stores
 import { useRooms } from '@hub-client/stores/rooms';

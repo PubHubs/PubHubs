@@ -97,7 +97,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { EventType, MsgType } from 'matrix-js-sdk';
 	import { type PropType, computed, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
@@ -124,6 +123,7 @@
 
 	// Stores
 	import { useUser } from '@hub-client/stores/user';
+	import { EventType, MsgType } from '@hub-client/models/matrix/TMatrix';
 
 	// Props
 	const props = defineProps({

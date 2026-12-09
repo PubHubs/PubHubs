@@ -13,11 +13,11 @@
  * on first call. Callers don't need to call any explicit init.
  */
 // Packages
-import { sleep } from 'matrix-js-sdk/lib/utils';
-
 // Logic
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { hubId } from '@hub-client/logic/utils/hubId';
+
+import { sleep } from '@hub-client/models/matrix/TMatrix';
 
 // Stores
 import { Message, MessageType, useMessageBox } from '@hub-client/stores/messagebox';

@@ -1,5 +1,4 @@
 // Packages
-import { EventType } from 'matrix-js-sdk';
 import { useI18n } from 'vue-i18n';
 
 // Composables
@@ -11,6 +10,7 @@ import { APIService } from '@hub-client/logic/core/apiService';
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
 import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
+import { EventType } from '@hub-client/models/matrix/TMatrix';
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { type TPublicRoom } from '@hub-client/models/rooms/TPublicRoom';
 import { type TUser, type TUserAccount, UserPowerLevel } from '@hub-client/models/users/TUser';

@@ -1,4 +1,3 @@
-import { MatrixEvent, type Room as MatrixRoom } from 'matrix-js-sdk';
 import { ref } from 'vue';
 
 import { api_synapse } from '@hub-client/logic/core/api';
@@ -6,6 +5,7 @@ import { ApiError } from '@hub-client/logic/core/apiCore';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 
 import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+import { MatrixEvent } from '@hub-client/models/matrix/TMatrix';
 import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -22,7 +22,7 @@ const useRoomLibrary = () => {
 	const uri = ref('');
 	const pubhubsStore = usePubhubsStore();
 
-	async function makeHash(accessToken: string | null, url: string, room: MatrixRoom): Promise<string> {
+	async function makeHash(accessToken: string | null, url: string, room: PHRoom): Promise<string> {
 		const roomName = room.name || 'unknown'; //default to unknwon if roomname not specified
 		const roomContext = ` This is a pubhubs library for room ${roomName}`;
 		const finalContext = roomContext.length + roomContext;

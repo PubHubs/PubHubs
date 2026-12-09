@@ -1,16 +1,13 @@
-// Packages
-import { type EventType } from 'matrix-js-sdk';
-
 // Logic
 import { type PubHubsMgType } from '@hub-client/logic/core/events';
 
 // Models
-import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 import { type TBaseMessageEventContent } from '@hub-client/models/events/TMessageEvent';
 import { type PollOption, type SchedulerOption, type VotingWidget, type VotingWidgetType } from '@hub-client/models/events/voting/VotingTypes';
+import { type EventType, type IEvent } from '@hub-client/models/matrix/TMatrix';
 
 // Types
-export interface TVotingMessageEvent<C extends TVotingWidgetMessageBaseEvent = TVotingWidgetMessageBaseEvent> extends TBaseEvent {
+export interface TVotingMessageEvent<C extends TVotingWidgetMessageBaseEvent = TVotingWidgetMessageBaseEvent> extends IEvent {
 	content: C;
 	type: EventType.RoomMessage;
 }

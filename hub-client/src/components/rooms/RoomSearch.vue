@@ -110,7 +110,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type SearchResult } from 'matrix-js-sdk';
 	import { nextTick, onMounted, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
@@ -137,6 +136,7 @@
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { type SearchResult } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps<{
 		room: PHRoom;

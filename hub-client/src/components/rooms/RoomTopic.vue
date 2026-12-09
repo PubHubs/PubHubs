@@ -1,7 +1,7 @@
 <template>
 	<span v-if="DirectRooms.includes(room?.type as RoomType)">
 		{{ $t('rooms.private_members') }}
-		<PrivateRoomMembersList :members="(room?.getOtherJoinedAndInvitedMembers() ?? []) as import('matrix-js-sdk').RoomMember[]" />
+		<PrivateRoomMembersList :members="room?.getOtherJoinedAndInvitedMembers() ?? []" />
 	</span>
 	<span v-else>{{ room?.topic }}</span>
 </template>

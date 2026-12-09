@@ -1,4 +1,3 @@
-import { type MatrixEvent } from 'matrix-js-sdk';
 import { type Ref, computed, reactive, unref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -7,6 +6,7 @@ import { useProfileFields } from '@hub-client/composables/profile-fields.composa
 import { createLogger } from '@hub-client/logic/logging/Logger';
 
 import { type TExpertProfileContent, type TExpertVerificationMessageContent, type TExpertVerificationType } from '@hub-client/models/events/TExpertEvent';
+import { type MatrixEvent } from '@hub-client/models/matrix/TMatrix';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
 import { useDialog } from '@hub-client/stores/dialog';

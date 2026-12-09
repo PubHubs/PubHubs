@@ -66,4 +66,19 @@ export default defineConfig([
     	files: ['**/*.vue'],
         rules: { 'no-undef': 'off' },
     },
+	// The hub client reaches matrix-js-sdk only through TMatrix, so the SDK surface stays in one place.
+	{
+		files: ['hub-client/src/**/*.{ts,vue}'],
+		ignores: ['hub-client/src/models/matrix/TMatrix.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{ group: ['matrix-js-sdk', 'matrix-js-sdk/*'], message: 'Import from @hub-client/models/matrix/TMatrix instead.' },
+					],
+				},
+			],
+		},
+	},
 ]);

@@ -1,6 +1,6 @@
 // Packages
 import { PHEVENT } from '../events/PHEvent';
-import { EventType, type MatrixEvent, type Thread, ThreadEvent } from 'matrix-js-sdk';
+import { EventType, type MatrixEvent, type Thread, ThreadEvent } from '../matrix/TMatrix';
 import { nextTick } from 'vue';
 
 import { Redaction, RelationType } from '@hub-client/models/constants';

@@ -1,11 +1,10 @@
 // Packages
-import * as sdk from 'matrix-js-sdk';
-import { type ICreateClientOpts, type MatrixClient } from 'matrix-js-sdk';
-
 import { api_matrix } from '@hub-client/logic/core/api';
 import { trackedFetch } from '@hub-client/logic/core/reachability';
 import { CONFIG } from '@hub-client/logic/logging/Config';
 import { createLogger } from '@hub-client/logic/logging/Logger';
+
+import { type ICreateClientOpts, IndexedDBStore, type MatrixClient, MemoryStore, createClient } from '@hub-client/models/matrix/TMatrix';
 
 // Stores
 import { Message, MessageType, useMessageBox } from '@hub-client/stores/messagebox';
@@ -156,7 +155,7 @@ class Authentication {
 	 */
 
 	// public redirectToPubHubsLogin() {
-	// 	this.client = sdk.createClient({
+	// 	this.client = createClient({
 	// 		baseUrl: this.baseUrl,
 	// 	});
 	// 	this.baseUrl = window.location.href;
@@ -178,7 +177,7 @@ class Authentication {
 		}
 
 		try {
-			const indexedDBStore = new sdk.IndexedDBStore({ indexedDB: window.indexedDB, dbName: `pubhubs-db-${this.user.userId}` });
+			const indexedDBStore = new IndexedDBStore({ indexedDB: window.indexedDB, dbName: `pubhubs-db-${this.user.userId}` });
 			await withTimeout(indexedDBStore.startup(), INDEXEDDB_STARTUP_TIMEOUT_MS);
 			return indexedDBStore;
 		} catch (error) {
@@ -188,7 +187,7 @@ class Authentication {
 	}
 
 	private async _createMemoryStore(): Promise<ICreateClientOpts['store']> {
-		const memoryStore = new sdk.MemoryStore();
+		const memoryStore = new MemoryStore();
 		await memoryStore.startup();
 		return memoryStore;
 	}
@@ -300,7 +299,7 @@ class Authentication {
 		// trackedFetch keeps the hub server's reachability state current (logic/core/reachability.ts).
 		const authWithVideoCallInfo = { ...auth, ...videoCallInfo, store, fetchFn: trackedFetch };
 
-		this.client = sdk.createClient(authWithVideoCallInfo);
+		this.client = createClient(authWithVideoCallInfo);
 
 		if (this.client.baseUrl === this.baseUrl) {
 			if (options.withCrypto) {

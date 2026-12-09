@@ -95,7 +95,6 @@
 
 <script setup lang="ts">
 	// Packages
-	import { EventType } from 'matrix-js-sdk';
 	import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowReactive, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
@@ -122,6 +121,7 @@
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { EventType } from '@hub-client/models/matrix/TMatrix';
 
 	const props = withDefaults(
 		defineProps<{

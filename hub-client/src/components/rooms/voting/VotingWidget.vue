@@ -95,7 +95,7 @@
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	// Models
 	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
-	import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
+	import { type IEvent } from '@hub-client/models/matrix/TMatrix';
 	import { type TVotingMessageEvent } from '@hub-client/models/events/voting/TVotingMessageEvent';
 	import {
 		Poll,
@@ -261,7 +261,7 @@
 	}
 
 	// Modify a voting widget with a modify event sent by it's creator
-	function modifyVotingWidgetWithEvent(replyEvent: TBaseEvent) {
+	function modifyVotingWidgetWithEvent(replyEvent: IEvent) {
 		const reply_content = replyEvent.content as VotingReplyContent;
 		switch (reply_content.msgtype) {
 			case PubHubsMgType.VotingWidgetClose:
@@ -369,7 +369,7 @@
 	}
 
 	//must be called in chronological timeline order for each event, so old events before new ones.
-	function updateVotingWidgetWithEvent(replyEvent: TBaseEvent) {
+	function updateVotingWidgetWithEvent(replyEvent: IEvent) {
 		const reply_content = replyEvent.content as VotingReplyContent;
 		//check wether 'replyEvent' is in response to this event
 		if (reply_content?.['m.relates_to']?.event_id !== props.event.event_id) {
@@ -459,7 +459,7 @@
 				const id = event.event.event_id;
 				if (id) processedEventIds.add(id);
 				lastEventTimestamp = event.event.origin_server_ts as number;
-				updateVotingWidgetWithEvent(event.event as unknown as TBaseEvent);
+				updateVotingWidgetWithEvent(event.event as unknown as IEvent);
 			});
 			votesByOption.value.removeRedactedVotes();
 		}
@@ -470,7 +470,7 @@
 			const id = event.event.event_id;
 			if (!id || processedEventIds.has(id)) return;
 			processedEventIds.add(id);
-			updateVotingWidgetWithEvent(event.event as unknown as TBaseEvent);
+			updateVotingWidgetWithEvent(event.event as unknown as IEvent);
 		});
 		votesByOption.value.removeRedactedVotes();
 	}

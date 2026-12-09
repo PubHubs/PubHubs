@@ -1,5 +1,4 @@
-import { type IStateEvent } from 'matrix-js-sdk';
-
+import { type IStateEvent } from '@hub-client/models/matrix/TMatrix';
 import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 /**
