@@ -1,6 +1,7 @@
 // Packages
 import { config } from '@vue/test-utils';
 import { mount } from '@vue/test-utils';
+import { type MatrixClient } from 'matrix-js-sdk';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
@@ -18,12 +19,22 @@ import { APIService } from '@hub-client/logic/core/apiService';
 
 // Models
 import { type TVotingWidgetMessageEventContent } from '@hub-client/models/events/voting/TVotingMessageEvent';
-import { Poll, type PollOption, Scheduler, type SchedulerOption, type UserVote, VotingOptions, VotingWidgetType } from '@hub-client/models/events/voting/VotingTypes';
+import {
+	Poll,
+	type PollOption,
+	Scheduler,
+	type SchedulerOption,
+	type UserVote,
+	VotingOptions,
+	VotingWidgetType,
+} from '@hub-client/models/events/voting/VotingTypes';
+
+// Services
+import { initMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { type Room } from '@hub-client/stores/rooms';
-import { useUser } from '@hub-client/stores/user';
 
 // Add to VotingWidget-test-setup.ts
 config.global.mocks = {
@@ -38,11 +49,7 @@ describe('VotingWidget functions', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia());
 
-		const user = useUser();
-
-		user.client = {
-			getUser: vi.fn().mockReturnValue({ displayName: 'Test User' }),
-		};
+		initMatrixService({ getUser: vi.fn().mockReturnValue({ displayName: 'Test User' }) } as unknown as MatrixClient);
 		// Options cloned from main code - see hub-client/src/i18n.ts
 		i18n = createI18n({
 			legacy: false,
@@ -180,12 +187,19 @@ describe('VotingWidget functions', () => {
 					{ choice: 'yes', userVotes: [] as UserVote[] },
 					{
 						choice: 'maybe',
-						userVotes: [{ userId: '2', time: '12:20' }, { userId: '3', time: '12:21' }],
+						userVotes: [
+							{ userId: '2', time: '12:20' },
+							{ userId: '3', time: '12:21' },
+						],
 					},
 					{ choice: 'no', userVotes: [{ userId: '1', time: '12:34' }] },
 					{
 						choice: 'redacted',
-						userVotes: [{ userId: '1', time: '13:57' }, { userId: '2', time: '1:30' }, { userId: '3', time: '23:37' }],
+						userVotes: [
+							{ userId: '1', time: '13:57' },
+							{ userId: '2', time: '1:30' },
+							{ userId: '3', time: '23:37' },
+						],
 					},
 				],
 			},
@@ -194,10 +208,20 @@ describe('VotingWidget functions', () => {
 				votes: [
 					{ choice: 'yes', userVotes: [] as UserVote[] },
 					{ choice: 'maybe', userVotes: [] as UserVote[] },
-					{ choice: 'no', userVotes: [{ userId: '2', time: '' }, { userId: '3', time: '' }] },
+					{
+						choice: 'no',
+						userVotes: [
+							{ userId: '2', time: '' },
+							{ userId: '3', time: '' },
+						],
+					},
 					{
 						choice: 'redacted',
-						userVotes: [{ userId: '1', time: '13:57' }, { userId: '2', time: '1:30' }, { userId: '3', time: '23:37' }],
+						userVotes: [
+							{ userId: '1', time: '13:57' },
+							{ userId: '2', time: '1:30' },
+							{ userId: '3', time: '23:37' },
+						],
 					},
 				],
 			},
@@ -235,7 +259,10 @@ describe('VotingWidget functions', () => {
 					{ choice: 'yes', userVotes: [] },
 					{
 						choice: 'maybe',
-						userVotes: [{ userId: '2', time: '12:20' }, { userId: '3', time: '12:21' }],
+						userVotes: [
+							{ userId: '2', time: '12:20' },
+							{ userId: '3', time: '12:21' },
+						],
 					},
 					{ choice: 'no', userVotes: [{ userId: '1', time: '12:34' }] },
 					{ choice: 'redacted', userVotes: [] },
@@ -246,7 +273,13 @@ describe('VotingWidget functions', () => {
 				votes: [
 					{ choice: 'yes', userVotes: [] },
 					{ choice: 'maybe', userVotes: [] },
-					{ choice: 'no', userVotes: [{ userId: '2', time: '' }, { userId: '3', time: '' }] },
+					{
+						choice: 'no',
+						userVotes: [
+							{ userId: '2', time: '' },
+							{ userId: '3', time: '' },
+						],
+					},
 					{ choice: 'redacted', userVotes: [] },
 				],
 			},
@@ -266,7 +299,11 @@ describe('VotingWidget functions', () => {
 					{ choice: 'yes', userVotes: [{ userId: '12', time: '12:30' }] },
 					{
 						choice: 'redacted',
-						userVotes: [{ userId: '1', time: '13:57' }, { userId: '2', time: '1:30' }, { userId: '3', time: '23:37' }],
+						userVotes: [
+							{ userId: '1', time: '13:57' },
+							{ userId: '2', time: '1:30' },
+							{ userId: '3', time: '23:37' },
+						],
 					},
 				],
 			},
@@ -276,7 +313,11 @@ describe('VotingWidget functions', () => {
 					{ choice: 'yes', userVotes: [{ userId: '1', time: '00:12' }] },
 					{
 						choice: 'redacted',
-						userVotes: [{ userId: '1', time: '13:57' }, { userId: '2', time: '1:30' }, { userId: '3', time: '23:37' }],
+						userVotes: [
+							{ userId: '1', time: '13:57' },
+							{ userId: '2', time: '1:30' },
+							{ userId: '3', time: '23:37' },
+						],
 					},
 				],
 			},
@@ -465,8 +506,7 @@ describe('Back end functions', () => {
 
 		// Define a mock sendEvent function
 		const sendEventMock = vi.fn();
-		// Assign the mock sendEvent function to client
-		usePubhubsStore().client.sendMessage = sendEventMock;
+		initMatrixService({ sendMessage: sendEventMock } as unknown as MatrixClient);
 
 		const roomId = 'roomId';
 
@@ -477,7 +517,7 @@ describe('Back end functions', () => {
 		// Expect addPoll to be called with specific parameters
 		expect(addPollSpy).toHaveBeenCalledWith(roomId, poll);
 		// Expect sendEvent to be called with specific parameters
-		expect(sendEventMock).toHaveBeenCalledWith(roomId, {
+		expect(sendEventMock).toHaveBeenCalledWith(roomId, null, {
 			msgtype: 'pubhubs.voting_widget.widget',
 			body: poll.title,
 			title: poll.title,
@@ -493,8 +533,7 @@ describe('Back end functions', () => {
 
 		// Define a mock sendEvent function
 		const sendEventMock = vi.fn();
-		// Assign the mock sendEvent function to client
-		usePubhubsStore().client.sendMessage = sendEventMock;
+		initMatrixService({ sendMessage: sendEventMock } as unknown as MatrixClient);
 
 		const roomId = 'roomId';
 		const scheduler = new Scheduler(
@@ -511,7 +550,7 @@ describe('Back end functions', () => {
 		// Expect addPoll to be called with specific parameters
 		expect(addPollSpy).toHaveBeenCalledWith(roomId, scheduler);
 		// Expect sendEvent to be called with specific parameters
-		expect(sendEventMock).toHaveBeenCalledWith(roomId, {
+		expect(sendEventMock).toHaveBeenCalledWith(roomId, null, {
 			msgtype: 'pubhubs.voting_widget.widget',
 			body: scheduler.title,
 			title: scheduler.title,
@@ -529,8 +568,7 @@ describe('Back end functions', () => {
 		const addVoteSpy = vi.spyOn(usePubhubsStore(), 'addVote');
 
 		const sendEventMock = vi.fn();
-		usePubhubsStore().client.sendEvent = sendEventMock;
-		usePubhubsStore().client.makeTxnId = () => 'txn-1';
+		initMatrixService({ sendEvent: sendEventMock, makeTxnId: () => 'txn-1' } as unknown as MatrixClient);
 		const sendRoomEvent = vi.spyOn(APIService, 'sendRoomEvent').mockResolvedValue({ event_id: '$sent:example.org' });
 
 		const roomId = 'roomId';

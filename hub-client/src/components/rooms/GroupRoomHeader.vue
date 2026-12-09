@@ -11,7 +11,7 @@
 			</p>
 
 			<p class="text-label-small flex leading-tight">
-				{{ props.room.getRoomMembers() }}
+				{{ props.room.memberCount }}
 				<Icon
 					class="mr-050"
 					size="sm"
@@ -49,7 +49,7 @@
 	import Avatar from '@hub-client/components/ui/Avatar.vue';
 
 	// Models
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { type TRoomMember } from '@hub-client/models/rooms/TRoomMember';
 
 	// Stores
@@ -57,7 +57,7 @@
 
 	const props = defineProps({
 		room: {
-			type: Room,
+			type: PHRoom,
 			required: true,
 		},
 		members: {

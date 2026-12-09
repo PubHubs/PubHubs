@@ -42,7 +42,7 @@
 
 	// Models
 	import { type TFileMessageEventContent, type TSignedMessageEventContent } from '@hub-client/models/events/TMessageEvent';
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import { buttonsOk } from '@hub-client/stores/dialog';
@@ -50,7 +50,7 @@
 	const props = defineProps<{
 		event: { content: TSignedMessageEventContent };
 		originalEvent: { content: TFileMessageEventContent };
-		room: Room;
+		room: PHRoom;
 		attributes: string[];
 	}>();
 	const showPopup = ref(false);

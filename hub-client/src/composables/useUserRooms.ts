@@ -90,7 +90,7 @@ export function useUserRooms(userId: Ref<string>, isAdmin: Ref<boolean>) {
 			if (entry && DirectRooms.includes(entry.roomType as RoomType)) return true;
 			const roomObj = rooms.room(roomId);
 			if (roomObj) {
-				const type = roomObj.getType();
+				const type = roomObj.type;
 				if (type && DirectRooms.includes(type as RoomType)) return true;
 			}
 			const publicRoom = rooms.publicRooms.find((r) => r.room_id === roomId);

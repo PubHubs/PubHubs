@@ -1,11 +1,11 @@
 import { type IStateEvent } from 'matrix-js-sdk';
 
-import type Room from '@hub-client/models/rooms/Room';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 /**
  * Gets all joined members of a room, excluding system users (notices_user).
  */
-const getRoomMembers = (room: Room): string[] => {
+const getRoomMembers = (room: PHRoom): string[] => {
 	return room
 		.getStateJoinedMembers()
 		.filter((m) => !m.state_key.startsWith('@notices_user:'))
@@ -15,7 +15,7 @@ const getRoomMembers = (room: Room): string[] => {
 /**
  * Gets all joined members of a room except the specified user.
  */
-const getOtherRoomMembers = (room: Room, currentUserId: string | null): string[] => {
+const getOtherRoomMembers = (room: PHRoom, currentUserId: string | null): string[] => {
 	return getRoomMembers(room).filter((userId) => userId !== currentUserId);
 };
 

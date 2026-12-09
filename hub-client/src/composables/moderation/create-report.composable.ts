@@ -1,11 +1,8 @@
 import { reactive } from 'vue';
 
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 function useModerationCreateReport() {
-	// Stores
-	const pubhubsStore = usePubhubsStore();
-
 	// Reactive state
 	const reportDialog = reactive<{
 		visible: boolean;
@@ -25,7 +22,7 @@ function useModerationCreateReport() {
 	 * @param score - A score from -100 (most offensive) to 0 (inoffensive)
 	 * @param reason - The reason for reporting
 	 */
-	const reportEvent = (roomId: string, eventId: string, score: number, reason: string) => pubhubsStore.client.reportEvent(roomId, eventId, score, reason);
+	const reportEvent = (roomId: string, eventId: string, score: number, reason: string) => useMatrixService().reportEvent(roomId, eventId, score, reason);
 
 	const openReportDialog = (roomId: string, eventId: string) => {
 		reportDialog.roomId = roomId;

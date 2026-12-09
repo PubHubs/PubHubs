@@ -6,9 +6,9 @@ import { createLogger } from '@hub-client/logic/logging/Logger';
 
 // Models
 import { ScrollBehavior, ScrollPosition, TimelineScrollConstants } from '@hub-client/models/constants';
-import type { TimelineEvent } from '@hub-client/models/events/TimelineEvent';
+import type { PHEVENT } from '@hub-client/models/events/PHEvent';
 import type { TCurrentEvent } from '@hub-client/models/events/types';
-import type Room from '@hub-client/models/rooms/Room';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 const logger = createLogger('RoomTimeline');
 
@@ -34,12 +34,12 @@ const { SCROLL_THRESHOLD, SCROLL_DEBOUNCE } = TimelineScrollConstants;
  * end up before that one, so they are not included.
  */
 export function getNewTimelineEvents(
-	timeline: TimelineEvent[],
+	timeline: PHEVENT[],
 	lastSeenEventId: string | undefined,
 	oldTimelineLength: number,
 	isLoadingPrevious: boolean,
-): TimelineEvent[] {
-	const lastSeenIndex = lastSeenEventId ? timeline.findIndex((item) => item.matrixEvent.event.event_id === lastSeenEventId) : -1;
+): PHEVENT[] {
+	const lastSeenIndex = lastSeenEventId ? timeline.findIndex((item) => item.event.event_id === lastSeenEventId) : -1;
 	if (lastSeenIndex !== -1) return timeline.slice(lastSeenIndex + 1);
 
 	// Last seen event is gone (e.g. a replaced local echo): fall back to the length difference, which is unreliable while older messages load
@@ -47,7 +47,7 @@ export function getNewTimelineEvents(
 	return timeline.slice(oldTimelineLength);
 }
 
-export function useTimelineScroll(container: Ref<HTMLElement | null>, room: Room, currentUserId: string) {
+export function useTimelineScroll(container: Ref<HTMLElement | null>, room: PHRoom, currentUserId: string) {
 	const isAtNewest = ref(true);
 	const newMessageCount = ref(0);
 	const isInitialScrollComplete = ref(false);
@@ -198,7 +198,7 @@ export function useTimelineScroll(container: Ref<HTMLElement | null>, room: Room
 						highlight: true,
 					});
 				} catch {
-					const newestEventId = room.getTimelineNewestMessageEventId();
+					const newestEventId = room.timelineNewestMessageEventId;
 					if (newestEventId) {
 						await scrollToEvent(newestEventId, {
 							position: ScrollPosition.End,
@@ -212,8 +212,8 @@ export function useTimelineScroll(container: Ref<HTMLElement | null>, room: Room
 
 			// Priority 2: Last read message (returning to room)
 			if (params.lastReadEventId) {
-				const timeline = room.getChronologicalTimeline();
-				const lastReadIndex = timeline.findIndex((e) => e.matrixEvent.event.event_id === params.lastReadEventId);
+				const timeline = room.chronologicalTimeline;
+				const lastReadIndex = timeline.findIndex((e) => e.event.event_id === params.lastReadEventId);
 				const newestIndex = timeline.length - 1;
 
 				if (lastReadIndex !== -1 && newestIndex > lastReadIndex) {
@@ -227,7 +227,7 @@ export function useTimelineScroll(container: Ref<HTMLElement | null>, room: Room
 					});
 				} catch {
 					newMessageCount.value = 0;
-					const newestEventId = room.getTimelineNewestMessageEventId();
+					const newestEventId = room.timelineNewestMessageEventId;
 					if (newestEventId) {
 						await scrollToEvent(newestEventId, {
 							position: ScrollPosition.End,
@@ -240,7 +240,7 @@ export function useTimelineScroll(container: Ref<HTMLElement | null>, room: Room
 			}
 
 			// Priority 3: Default to newest (first visit)
-			const newestEventId = room.getTimelineNewestMessageEventId();
+			const newestEventId = room.timelineNewestMessageEventId;
 			if (newestEventId) {
 				await scrollToEvent(newestEventId, {
 					position: ScrollPosition.End,

@@ -54,14 +54,10 @@
 						>{{ $t('message.sign.add_signature') }}</PopoverButton
 					>
 					<PopoverButton
-						v-if="
-							hubSettings.videocallAvailable &&
-							settings.isFeatureEnabled(FeatureFlag.videocalls) &&
-							(room.isPrivateRoom() || room.isSecuredRoom())
-						"
+						v-if="hubSettings.videocallAvailable && settings.isFeatureEnabled(FeatureFlag.videocalls) && (room.isPrivateRoom || room.isSecuredRoom)"
 						icon="video"
 						data-testid="videocall"
-						:disabled="room.hasActiveCall()"
+						:disabled="room.callActive"
 						@click="startVideocall"
 						>{{ $t('message.videocall') }}</PopoverButton
 					>
@@ -74,7 +70,7 @@
 			>
 				<div class="flex flex-wrap items-center justify-end gap-100">
 					<PopoverButton
-						v-if="roles.userIsStewardOrHigher(room.roomId) && !inThread && !room.isDirectMessageRoom()"
+						v-if="roles.userIsStewardOrHigher(room.roomId) && !inThread && !room.isDirectMessageRoom"
 						icon="megaphone-simple"
 						:class="isAnnouncementMode ? 'text-accent-steward' : ''"
 						@click="
@@ -254,7 +250,7 @@
 
 					<!--Moderation tools-->
 					<IconButton
-						v-if="roles.userIsStewardOrHigher(room.roomId) && !inThread && !room.isDirectMessageRoom()"
+						v-if="roles.userIsStewardOrHigher(room.roomId) && !inThread && !room.isDirectMessageRoom"
 						icon="circles-three-plus"
 						variant="secondary"
 						:title="$t('menu.moderation')"
@@ -358,7 +354,7 @@
 	import { type FileInfo } from '@hub-client/models/events/FileInfo';
 	import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
 	import { Poll, Scheduler } from '@hub-client/models/events/voting/VotingTypes';
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { EYiviFlow, type SecuredRoomAttributeResult } from '@hub-client/models/yivi/Tyivi';
 
 	// Stores
@@ -374,7 +370,7 @@
 	// Props
 	const props = defineProps({
 		room: {
-			type: Room,
+			type: PHRoom,
 			required: true,
 		},
 		inThread: {
@@ -497,8 +493,8 @@
 			messageActions.replyingTo = undefined;
 			clearWhisperMode();
 
-			if (props.room.getCurrentThreadId()) {
-				threadRoot = (await pubhubs.getEvent(props.room.roomId, props.room.getCurrentThreadId() as string)) as TMessageEvent;
+			if (props.room.currentThreadId) {
+				threadRoot = (await pubhubs.getEvent(props.room.roomId, props.room.currentThreadId as string)) as TMessageEvent;
 			} else {
 				threadRoot = undefined;
 			}
@@ -513,11 +509,11 @@
 	);
 
 	watch(
-		() => props.room.getCurrentThreadId(),
+		() => props.room.currentThreadId,
 		async () => {
 			if (props.inThread) {
-				if (props.room.getCurrentThreadId()) {
-					threadRoot = (await pubhubs.getEvent(props.room.roomId, props.room.getCurrentThreadId() as string)) as TMessageEvent;
+				if (props.room.currentThreadId) {
+					threadRoot = (await pubhubs.getEvent(props.room.roomId, props.room.currentThreadId as string)) as TMessageEvent;
 				} else {
 					threadRoot = undefined;
 				}
@@ -1038,7 +1034,7 @@
 
 	// Draft persistence helpers
 	function getDraftKey(): string {
-		const threadId = props.room.getCurrentThreadId();
+		const threadId = props.room.currentThreadId;
 		return threadId ? `pubhubs_draft_${props.room.roomId}_${threadId}` : `pubhubs_draft_${props.room.roomId}`;
 	}
 

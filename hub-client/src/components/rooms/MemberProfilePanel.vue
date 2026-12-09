@@ -309,7 +309,7 @@
 	import { type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
 	import { type TExpertProfileContent } from '@hub-client/models/events/TExpertEvent';
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { type RoomListRoom, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 	import { type TUserAccount, UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -320,7 +320,7 @@
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		room: Room;
+		room: PHRoom;
 		userId: string;
 		actions: MenuItem[];
 		warned: boolean;

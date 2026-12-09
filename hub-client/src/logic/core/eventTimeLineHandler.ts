@@ -34,7 +34,7 @@ class EventTimeLineHandler {
 		const eventContent = event.content as TTextMessageEventContent;
 
 		// Build ph_body in a local; never read the reactive ph_body we are about to write.
-		// Reading + writing eventContent.ph_body in one pass makes any render that triggers this transform (e.g. constructing a TimelineEvent for a related m.replace edit) mutate its own dependency → recursive rendering as result.
+		// Reading + writing eventContent.ph_body in one pass makes any render that triggers this transform (e.g. constructing a PHEVENT for a related m.replace edit) mutate its own dependency → recursive rendering as result.
 		let phBody: string;
 		if (eventContent.msgtype === 'm.text' && eventContent.format === 'org.matrix.custom.html' && typeof eventContent.formatted_body === 'string') {
 			// Markup is intended here, so it is passed through (v-safe-html sanitizes it at render time).

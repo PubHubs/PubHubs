@@ -1,5 +1,5 @@
 // Packages
-import { EventType, type MatrixClient, User as MatrixUser } from 'matrix-js-sdk';
+import { EventType, User } from 'matrix-js-sdk';
 import { type MSC3575RoomData } from 'matrix-js-sdk/lib/sliding-sync';
 import { defineStore } from 'pinia';
 
@@ -15,12 +15,14 @@ import { isNetworkError } from '@hub-client/logic/core/networkError';
 import { router } from '@hub-client/logic/core/router';
 import { type ConsentJSONParser } from '@hub-client/logic/json-utility';
 import { createLogger } from '@hub-client/logic/logging/Logger';
-import { assert } from '@hub-client/logic/utils/assert';
 
 // Models
 import { MatrixType, OnboardingType } from '@hub-client/models/constants';
 import { Administrator } from '@hub-client/models/hubmanagement/models/admin';
 import { UserRole } from '@hub-client/models/users/TUser';
+
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
@@ -28,7 +30,7 @@ import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 /**
  *  Extending the MatrixUser with some extra PubHubs specific methods :
  */
-class User extends MatrixUser {
+class PHUser extends User {
 	get pseudonym(): string {
 		const full = this.userId;
 		return full.split(':')[0].replace('@', '');
@@ -42,10 +44,9 @@ type UserProfile = {
 	contentAvatarUrl?: string; // Authorized media changes the url. This is the original one so we can compare to the incoming one to see if we need to reload
 };
 
-const defaultUser = {} as User;
+const defaultUser = {} as PHUser;
 
 type State = {
-	client: MatrixClient | undefined; // Store can also communicate with synapse for writes.
 	userId: string | null;
 	usersProfile: Map<string, UserProfile>; // Key-value pairs of users. Key=UserId.
 	administrator: Administrator | null;
@@ -108,7 +109,6 @@ function queueProfileUpdate(userId: string, update: () => Promise<void>): Promis
 
 const useUser = defineStore('user', {
 	state: (): State => ({
-		client: undefined,
 		userId: null,
 		administrator: null,
 		usersProfile: new Map<string, UserProfile>(),
@@ -121,11 +121,10 @@ const useUser = defineStore('user', {
 	}),
 
 	getters: {
-		user({ userId }): MatrixUser | User {
-			assert.isDefined(this.client, 'MatrixClient in userstore not initialized');
+		user({ userId }): User | PHUser {
 			try {
 				if (!userId) return defaultUser;
-				const clientUser = this.client.getUser(userId);
+				const clientUser = useMatrixService().getUser(userId);
 				return clientUser ?? defaultUser;
 			} catch {
 				return defaultUser;
@@ -192,10 +191,6 @@ const useUser = defineStore('user', {
 	},
 	actions: {
 		// #region Setter method
-		setClient(client: MatrixClient) {
-			this.client = client;
-		},
-
 		async loadFromSlidingSync(roomData: MSC3575RoomData): Promise<boolean> {
 			// profile data of members is in the join content of roommember events, need only update when there is new content
 			const membersOnlyProfileUpdate = roomData.required_state?.filter(
@@ -245,9 +240,8 @@ const useUser = defineStore('user', {
 		},
 
 		async setDisplayName(name: string) {
-			assert.isDefined(this.client, 'MatrixClient in userstore not initialized');
 			try {
-				await this.client.setDisplayName(name);
+				await useMatrixService().setDisplayName(name);
 			} catch (error) {
 				logger.error('Failed to set display name on server', error);
 				return;
@@ -259,10 +253,8 @@ const useUser = defineStore('user', {
 		},
 
 		async setAvatarUrl(avatarUrl: string) {
-			assert.isDefined(this.client, 'MatrixClient in userstore not initialized');
-
 			try {
-				await this.client.setAvatarUrl(avatarUrl);
+				await useMatrixService().setAvatarUrl(avatarUrl);
 			} catch (error) {
 				logger.error('Failed to set avatar on server', error);
 				return;
@@ -378,12 +370,12 @@ const useUser = defineStore('user', {
 		// #endregion
 
 		// #region Fetchermethod //
-		async fetchIsAdministrator(client: MatrixClient) {
+		async fetchIsAdministrator() {
 			this.adminStatusLoaded = false;
 			try {
 				// API call returns true when succesful and isAdministrator, but throws an error when false
 				// still we need to check the returnvalue for when it might be succesfully returned as false
-				const isAdmin = await client.isSynapseAdministrator();
+				const isAdmin = await useMatrixService().isSynapseAdministrator();
 				if (isAdmin) {
 					this.administrator = new Administrator();
 					this.isAdministrator = true;
@@ -447,4 +439,4 @@ const useUser = defineStore('user', {
 
 type CurrentUser = ReturnType<typeof useUser>;
 
-export { CurrentUser, defaultUser, User, useUser };
+export { CurrentUser, defaultUser, PHUser as PHUser, useUser };

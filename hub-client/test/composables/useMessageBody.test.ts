@@ -1,13 +1,18 @@
 // Packages
+import { type MatrixClient } from 'matrix-js-sdk';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 // Composables
 import { useMessageBody } from '@hub-client/composables/message-body.composable';
 
+// Services
+import { initMatrixService } from '@hub-client/services/matrix.service';
+
 describe('useMessageBody', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia());
+		initMatrixService({ getUser: () => null } as unknown as MatrixClient);
 	});
 
 	test('prefers the processed body', () => {

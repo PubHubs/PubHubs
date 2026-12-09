@@ -1,5 +1,26 @@
 // Packages
-import { EventType, HttpApiEvent, type IStateEvent, type MatrixClient, type MatrixEvent, type Room as MatrixRoom, RoomEvent } from 'matrix-js-sdk';
+import {
+	ClientPrefix,
+	Direction,
+	type EventTimelineSet,
+	EventType,
+	type Filter,
+	HttpApiEvent,
+	type ICreateRoomOpts,
+	type IPushRule,
+	type ISearchResults,
+	type ISendEventResponse,
+	type IStateEvent,
+	type MatrixClient,
+	type MatrixEvent,
+	type Room as MatrixRoom,
+	type User as MatrixUser,
+	Method,
+	type PushRuleKind,
+	RoomEvent,
+} from 'matrix-js-sdk';
+import { ReceiptType } from 'matrix-js-sdk/lib/@types/read_receipts';
+import { type MatrixRTCSession } from 'matrix-js-sdk/lib/matrixrtc/MatrixRTCSession';
 import {
 	type MSC3575List,
 	type MSC3575RoomData,
@@ -8,8 +29,10 @@ import {
 	SlidingSyncEvent,
 	SlidingSyncState,
 } from 'matrix-js-sdk/lib/sliding-sync';
+import { type RoomMessageEventContent, type StateEvents, type TimelineEvents } from 'matrix-js-sdk/lib/types';
 
 // Logic
+import { trackCallMembers } from '@hub-client/logic/core/trackCallMembers';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { MainRoomSubscription, RoomLists, SyncProfile, makeMainRoomSubscriptionName, roomListsForProfile } from '@hub-client/logic/matrix.logic.js';
 
@@ -261,8 +284,6 @@ class MatrixService {
 			const joinPromises: Promise<void>[] = [];
 
 			for (const [roomId, roomData] of Object.entries(roomList)) {
-				void currentUser.loadFromSlidingSync(roomData);
-
 				// Get the latest roommember info from the required state, sorted on timestamp. This should be join if the user is still joined
 				const latestRoomMemberInfo = roomData.required_state
 					?.filter((x) => x.type === EventType.RoomMember && x.state_key === currentUser.userId)
@@ -274,6 +295,9 @@ class MatrixService {
 				if (latestRoomMemberInfo?.content.membership === 'leave' || latestRoomMemberInfo?.content.membership === 'ban') {
 					continue;
 				}
+				// After the leave check: a left room's member events are frozen at the time of leaving and would overwrite newer profiles.
+				void currentUser.loadFromSlidingSync(roomData);
+
 				// Checks for filtering out broken rooms. (isPendingInvite && hasName)
 				const isPendingInvite = roomData.invite_state !== undefined;
 				const hasName = !!(roomData.name || this.roomsStore.roomList.find((r) => r.roomId === roomId)?.name);
@@ -381,6 +405,212 @@ class MatrixService {
 	}
 
 	// #endregion
+
+	// #region Client
+
+	get userId(): string | null {
+		return this.client.getUserId();
+	}
+
+	get deviceId(): string | null {
+		return this.client.getDeviceId();
+	}
+
+	/** Call keys are only shared with devices the encryption layer knows; see trackCallMembers. */
+	async trackCallMembers(userIds: string[]): Promise<void> {
+		await trackCallMembers(this.client, userIds);
+	}
+
+	get baseUrl(): string {
+		return this.client.baseUrl;
+	}
+
+	makeTxnId(): string {
+		return this.client.makeTxnId();
+	}
+
+	getProfileInfo(userId: string) {
+		return this.client.getProfileInfo(userId);
+	}
+
+	getUser(userId: string): MatrixUser | null {
+		return this.client.getUser(userId);
+	}
+
+	async searchUserDirectory(term: string) {
+		return (await this.client.searchUserDirectory({ term })).results;
+	}
+
+	async setDisplayName(name: string): Promise<void> {
+		await this.client.setDisplayName(name);
+	}
+
+	async setAvatarUrl(url: string): Promise<void> {
+		await this.client.setAvatarUrl(url);
+	}
+
+	isSynapseAdministrator(): Promise<boolean> {
+		return this.client.isSynapseAdministrator();
+	}
+
+	/** Direct API call: getExtendedProfileProperty caches every profile in IndexedDB forever, so later edits would never show. */
+	getProfileProperty(userId: string, key: string): Promise<Record<string, unknown>> {
+		const path = `/profile/${encodeURIComponent(userId)}/${encodeURIComponent(key)}`;
+		return this.client.http.authedRequest<Record<string, unknown>>(Method.Get, path, undefined, undefined, { prefix: ClientPrefix.V3 });
+	}
+
+	async setProfileProperty(key: string, value: unknown): Promise<void> {
+		await this.client.setExtendedProfileProperty(key, value);
+	}
+
+	// #endregion
+
+	// #region Rooms
+
+	get rooms(): MatrixRoom[] {
+		return this.client.getRooms();
+	}
+
+	getRoom(roomId: string): MatrixRoom | null {
+		return this.client.getRoom(roomId);
+	}
+
+	async getJoinedRoomIds(): Promise<string[]> {
+		return (await this.client.getJoinedRooms()).joined_rooms;
+	}
+
+	async getJoinedMemberIds(roomId: string): Promise<string[]> {
+		return Object.keys((await this.client.getJoinedRoomMembers(roomId)).joined);
+	}
+
+	getPublicRooms(limit: number, since?: string) {
+		return this.client.publicRooms({ limit, since });
+	}
+
+	/** Joining is a no-op when already a member; storing makes sure the client knows the room. */
+	async joinRoom(roomId: string): Promise<MatrixRoom> {
+		const room = await this.client.joinRoom(roomId);
+		this.client.store.storeRoom(room);
+		return room;
+	}
+
+	createRoom(options: ICreateRoomOpts): Promise<{ room_id: string }> {
+		return this.client.createRoom(options);
+	}
+
+	async leaveRoom(roomId: string): Promise<void> {
+		await this.client.leave(roomId);
+	}
+
+	async invite(roomId: string, userId: string, reason?: string): Promise<void> {
+		await this.client.invite(roomId, userId, reason);
+	}
+
+	async kick(roomId: string, userId: string, reason?: string): Promise<void> {
+		await this.client.kick(roomId, userId, reason);
+	}
+
+	async ban(roomId: string, userId: string, reason?: string): Promise<void> {
+		await this.client.ban(roomId, userId, reason);
+	}
+
+	async unban(roomId: string, userId: string): Promise<void> {
+		await this.client.unban(roomId, userId);
+	}
+
+	setRoomName(roomId: string, name: string) {
+		return this.client.setRoomName(roomId, name);
+	}
+
+	async setRoomTopic(roomId: string, topic: string): Promise<void> {
+		await this.client.setRoomTopic(roomId, topic);
+	}
+
+	getStateEvent(roomId: string, eventType: string) {
+		return this.client.getStateEvent(roomId, eventType, '');
+	}
+
+	sendStateEvent<K extends keyof StateEvents>(roomId: string, eventType: K, content: StateEvents[K]): Promise<ISendEventResponse> {
+		return this.client.sendStateEvent(roomId, eventType, content, '');
+	}
+
+	async setPowerLevel(roomId: string, userId: string, powerLevel: number) {
+		await this.client.setPowerLevel(roomId, userId, powerLevel);
+	}
+
+	/** Content is typed loosely: PubHubs uses custom account data types the SDK types don't know. */
+	async setRoomAccountData(roomId: string, eventType: string, content: object): Promise<void> {
+		await this.client.setRoomAccountData(roomId, eventType as never, content as never);
+	}
+
+	getRoomSession(room: MatrixRoom): MatrixRTCSession {
+		return this.client.matrixRTC.getRoomSession(room);
+	}
+
+	// #endregion
+
+	// #region Events
+
+	createMessagesRequest(roomId: string, from: string | null, limit: number, dir: Direction, filter?: Filter) {
+		return this.client.createMessagesRequest(roomId, from, limit, dir, filter);
+	}
+
+	getEventMapper() {
+		return this.client.getEventMapper();
+	}
+
+	getEventTimeline(timelineSet: EventTimelineSet, eventId: string) {
+		return this.client.getEventTimeline(timelineSet, eventId);
+	}
+
+	relations(roomId: string, eventId: string, relationType: string, from?: string) {
+		return this.client.relations(roomId, eventId, relationType, null, { dir: Direction.Backward, from });
+	}
+
+	fetchRoomEvent(roomId: string, eventId: string) {
+		return this.client.fetchRoomEvent(roomId, eventId);
+	}
+
+	/** Content is typed loosely: PubHubs sends many custom message types the SDK types don't know. */
+	sendMessage(roomId: string, content: object, threadId: string | null = null): Promise<ISendEventResponse> {
+		return this.client.sendMessage(roomId, threadId, content as RoomMessageEventContent);
+	}
+
+	sendEvent(roomId: string, eventType: string, content: object): Promise<ISendEventResponse> {
+		return this.client.sendEvent(roomId, eventType as keyof TimelineEvents, content as TimelineEvents[keyof TimelineEvents]);
+	}
+
+	async redactEvent(roomId: string, eventId: string, reason?: string): Promise<void> {
+		await this.client.redactEvent(roomId, eventId, undefined, { reason });
+	}
+
+	/** Direct API call, since the SDK's sendReceipt uses event.getRoomId() which may be undefined. */
+	async sendPrivateReceipt(roomId: string, eventId: string, threadId: string = 'main'): Promise<void> {
+		const path = `/rooms/${encodeURIComponent(roomId)}/receipt/${encodeURIComponent(ReceiptType.ReadPrivate)}/${encodeURIComponent(eventId)}`;
+		await this.client.http.authedRequest(Method.Post, path, undefined, { thread_id: threadId });
+	}
+
+	reportEvent(roomId: string, eventId: string, score: number, reason: string) {
+		return this.client.reportEvent(roomId, eventId, score, reason);
+	}
+
+	searchRoomEvents(term: string, roomId: string): Promise<ISearchResults> {
+		return this.client.searchRoomEvents({ term, filter: { rooms: [roomId], limit: 100 } });
+	}
+
+	backPaginateRoomEventsSearch(searchResults: ISearchResults): Promise<ISearchResults> {
+		return this.client.backPaginateRoomEventsSearch(searchResults);
+	}
+
+	// #endregion
+
+	async addPushRule(kind: PushRuleKind, ruleId: string, pushrule: IPushRule) {
+		await this.client.addPushRule('global', kind, ruleId, pushrule);
+	}
+
+	async deletePushRule(kind: PushRuleKind, ruleId: string) {
+		await this.client.deletePushRule('global', kind, ruleId);
+	}
 }
 
 // #region Singletons
@@ -418,7 +648,10 @@ const useMatrixService = (): MatrixService => {
 	return matrixService;
 };
 
+/** False before login, when there is no client yet. */
+const hasMatrixService = (): boolean => matrixService !== null;
+
 // #endregion
 
 // Exports
-export { MatrixService, initMatrixService, useMatrixService };
+export { MatrixService, hasMatrixService, initMatrixService, useMatrixService };

@@ -42,10 +42,12 @@ function setup(scrollTop: number, anchorShift: number, duringFetch?: (container:
 
 	let version = 0;
 	const room = {
-		getTimelineVersion: () => version,
+		get timelineVersion() {
+			return version;
+		},
 		isOldestMessageLoaded: () => false,
 		isNewestMessageLoaded: () => true,
-		getTimelineOldestMessageId: () => '$oldest',
+		timelineOldestMessageId: '$oldest',
 		paginate: vi.fn(async () => {
 			duringFetch?.(container);
 			version++;

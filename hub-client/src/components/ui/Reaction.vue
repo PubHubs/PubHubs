@@ -28,7 +28,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type MatrixEvent } from 'matrix-js-sdk';
 	import { computed } from 'vue';
 
 	// Composables
@@ -38,11 +37,13 @@
 	import { createLogger } from '@hub-client/logic/logging/Logger';
 
 	// Models
-	import { Redaction, RelationType } from '@hub-client/models/constants';
+	import { RelationType } from '@hub-client/models/constants';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 
 	// Stores
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useRooms } from '@hub-client/stores/rooms';
+	import { useUser } from '@hub-client/stores/user';
 
 	// Types
 	type ReactionItem = {
@@ -54,13 +55,13 @@
 	};
 
 	// Props
-	const props = defineProps<{ reactEvent: MatrixEvent[]; messageEventId: string }>();
+	const props = defineProps<{ reactEvent: PHEVENT[]; messageEventId: string }>();
 
 	const logger = createLogger('Reaction');
 	const pubhubs = usePubhubsStore();
 	const rooms = useRooms();
 	const { nameOf } = useDeactivatedUsers();
-	const currentUserId = pubhubs.client.getUserId();
+	const currentUserId = useUser().userId;
 
 	const MAX_USERS_IN_TOOLTIP = 3;
 
@@ -78,7 +79,7 @@
 
 		const reactionEvents = props.reactEvent.filter((event) => {
 			const relatesTo = event.getContent()[RelationType.RelatesTo];
-			const eventId = event.getId();
+			const eventId = event.id;
 			return relatesTo && relatesTo.event_id === props.messageEventId && eventId !== undefined && !rooms.currentRoom?.inRedactedMessageIds(eventId);
 		});
 
@@ -86,8 +87,8 @@
 
 		for (const event of reactionEvents) {
 			const key = event.getContent()[RelationType.RelatesTo]?.key;
-			const eventId = event.getId() ?? '';
-			const userReacted = event.getSender() ?? '';
+			const eventId = event.id ?? '';
+			const userReacted = event.sender ?? '';
 
 			if (key) {
 				if (!map[key]) map[key] = [];
@@ -128,7 +129,7 @@
 		if (!rooms.currentRoom?.roomId) return;
 		try {
 			for (const eventId of eventIds) {
-				await pubhubs.client.redactEvent(rooms.currentRoom?.roomId, eventId, undefined, { reason: Redaction.Deleted });
+				await pubhubs.deleteMessage(rooms.currentRoom.roomId, eventId);
 				rooms.currentRoom.addToRedactedEventIds(eventId);
 			}
 		} catch (e) {

@@ -28,12 +28,13 @@ import { createE2EEWorker } from '@hub-client/logic/core/e2eeWorker';
 import { VideocallStateType } from '@hub-client/logic/core/events';
 import { MatrixKeyProvider } from '@hub-client/logic/core/matrixKeyProvider';
 import { router } from '@hub-client/logic/core/router';
-import { trackCallMembers } from '@hub-client/logic/core/trackCallMembers';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { type PowerLevelsContent, powerLevelOf, stateEventPowerLevel } from '@hub-client/logic/utils/powerLevelUtils';
 
 import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
 import { type TDecryptionState } from '@hub-client/models/videocall/TVideoCall';
+
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 import { useHubSettings } from '@hub-client/stores/hub-settings';
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -141,7 +142,7 @@ const useVideoCall = defineStore('videoCall', {
 			const content = currentRoom?.getPowerLevelsContent() as PowerLevelsContent | undefined;
 			// Unknown power levels: don't block, joining would fail the same way as before
 			if (!currentRoom || !content) return false;
-			const userId = currentRoom.matrixRoom.client.getUserId();
+			const userId = useMatrixService().userId;
 			return powerLevelOf(content, userId) < stateEventPowerLevel(content, 'org.matrix.msc3401.call.member');
 		},
 		/** The hub refuses calls: LiveKit was not found at boot, or the hub admin switched calls off. */
@@ -202,7 +203,7 @@ const useVideoCall = defineStore('videoCall', {
 			if (this.eventId) {
 				void (async () => {
 					try {
-						const threadRoot = currentRoom.isDirectMessageRoom()
+						const threadRoot = currentRoom.isDirectMessageRoom
 							? undefined
 							: ((await pubhubs.getEvent(currentRoom.roomId, this.eventId!)) as TMessageEvent);
 						await pubhubs.addVideoCallMessage(currentRoom.roomId, VideocallStateType.Joined, t('videocall.state.joined'), threadRoot);
@@ -238,9 +239,10 @@ const useVideoCall = defineStore('videoCall', {
 			this.connect_error = null;
 
 			const rooms = useRooms();
+			const matrixService = useMatrixService();
 			const currentRoom = rooms.currentRoom;
-			const userId = currentRoom?.matrixRoom.client.getUserId();
-			const deviceId = currentRoom?.matrixRoom.client.getDeviceId();
+			const userId = matrixService.userId;
+			const deviceId = matrixService.deviceId;
 			if (!currentRoom || !userId || !deviceId) {
 				this._connecting = false;
 				return false;
@@ -255,11 +257,7 @@ const useVideoCall = defineStore('videoCall', {
 					return false;
 				}
 
-				// Call keys are only shared with devices the encryption layer knows; see trackCallMembers.
-				await trackCallMembers(
-					currentRoom.matrixRoom.client,
-					currentRoom.matrixRoom.getJoinedMembers().map((member) => member.userId),
-				);
+				await matrixService.trackCallMembers(currentRoom.getJoinedMembersIds());
 
 				this.rtc_session = currentRoom.getMatrixRTCSession();
 
@@ -390,7 +388,7 @@ const useVideoCall = defineStore('videoCall', {
 				// send left-message
 				if (this.eventId) {
 					try {
-						const threadRoot = currentRoom.isDirectMessageRoom()
+						const threadRoot = currentRoom.isDirectMessageRoom
 							? undefined
 							: ((await pubhubs.getEvent(currentRoom.roomId, this.eventId)) as TMessageEvent);
 						await pubhubs.addVideoCallMessage(currentRoom.roomId, VideocallStateType.Left, t('videocall.state.left'), threadRoot);
@@ -405,7 +403,7 @@ const useVideoCall = defineStore('videoCall', {
 					try {
 						await this.rtc_session.leaveRoomSession(LeaveRoomSessionTimeout);
 						if (isLastMember && this.eventId) {
-							if (currentRoom.isDirectMessageRoom()) {
+							if (currentRoom.isDirectMessageRoom) {
 								// DirectMessageRooms cannot have threads: edit original videcallmessage and add end message
 								await pubhubs.addEndVideoCallMessage(
 									currentRoom.roomId,

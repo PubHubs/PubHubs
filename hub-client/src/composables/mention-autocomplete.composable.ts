@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue';
 
 import { getRoomMembers } from '@hub-client/logic/utils/roomUtils';
 
-import type Room from '@hub-client/models/rooms/Room';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 import { type TPublicRoom, useRooms } from '@hub-client/stores/rooms';
 import { useUser } from '@hub-client/stores/user';
@@ -12,12 +12,12 @@ type MentionAutoCompleteProps = {
 	msg?: string;
 	left: number;
 	top: number;
-	room: Room;
+	room: PHRoom;
 };
 
 type UserDetails = { userId: string; displayName?: string };
 
-function useMentionAutocomplete(msg: () => string | undefined, room: () => Room) {
+function useMentionAutocomplete(msg: () => string | undefined, room: () => PHRoom) {
 	const userStore = useUser();
 	const roomsStore = useRooms();
 	const mentionDismissed = ref(false);

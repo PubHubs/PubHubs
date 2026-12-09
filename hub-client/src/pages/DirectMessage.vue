@@ -227,7 +227,7 @@
 
 <script setup lang="ts">
 	// Packages
-	import { EventTimeline, EventType } from 'matrix-js-sdk';
+	import { EventType } from 'matrix-js-sdk';
 	import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
@@ -287,7 +287,7 @@
 	const dmLoading = ref(true);
 
 	const isGroupDM = computed(() => {
-		return selectedRoom.value?.getType() === RoomType.PH_MESSAGES_GROUP;
+		return selectedRoom.value?.type === RoomType.PH_MESSAGES_GROUP;
 	});
 
 	type PrivateRoomEntry = { room: Room; unreadState: UnreadState };
@@ -298,8 +298,8 @@
 			.map((r) => ({ room: rooms.rooms[r.roomId] as Room, unreadState: r.unreadState }))
 			.sort((a, b) => {
 				const selectedRoomId = selectedRoom.value?.roomId ?? sidebar.selectedDMRoom.value?.roomId;
-				const aIsNewSelected = a.room.roomId === selectedRoomId && !a.room.hasMessages();
-				const bIsNewSelected = b.room.roomId === selectedRoomId && !b.room.hasMessages();
+				const aIsNewSelected = a.room.roomId === selectedRoomId && !a.room.hasMessages;
+				const bIsNewSelected = b.room.roomId === selectedRoomId && !b.room.hasMessages;
 				if (aIsNewSelected && !bIsNewSelected) return -1;
 				if (!aIsNewSelected && bIsNewSelected) return 1;
 				return lastEventTimeStamp(b.room) - lastEventTimeStamp(a.room);
@@ -310,7 +310,7 @@
 		const room = sidebar.selectedDMRoom.value;
 		if (!room) return '';
 
-		const roomType = room.getType();
+		const roomType = room.type;
 		if (roomType === RoomType.PH_MESSAGES_GROUP) return room.name;
 		if (roomType === RoomType.PH_MESSAGE_ADMIN_CONTACT) return t('admin.support');
 		if (roomType === RoomType.PH_MESSAGE_STEWARD_CONTACT) return t('rooms.steward_support');
@@ -359,13 +359,11 @@
 	};
 
 	const lastEventTimeStamp = (room: Room): number => {
-		const messageEvents = room.getLiveTimelineEvents().filter((event) => event.getType() === EventType.RoomMessage);
+		const messageEvents = room.liveTimelineEvents.filter((event) => event.type === EventType.RoomMessage);
 
 		if (messageEvents.length === 0) {
 			// Fall back to room creation date so empty rooms correctly order
-			const timeline = room.matrixRoom.getLiveTimeline();
-			const createEvent = timeline?.getState(EventTimeline.FORWARDS)?.getStateEvents(EventType.RoomCreate, '');
-			return createEvent?.event?.origin_server_ts ?? 0;
+			return room.createdTimestamp;
 		}
 
 		messageEvents.sort((a, b) => b.localTimestamp - a.localTimestamp);

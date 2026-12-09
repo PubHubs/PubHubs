@@ -12,7 +12,7 @@
 	import { computed } from 'vue';
 
 	// Models
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Props
 	const props = defineProps({
@@ -25,7 +25,7 @@
 			default: null,
 		},
 		room: {
-			type: Room,
+			type: PHRoom,
 			required: true,
 		},
 	});
@@ -37,7 +37,7 @@
 		}
 
 		// Don't show marker if user is caught up
-		const newestEventId = props.room.getTimelineNewestMessageEventId();
+		const newestEventId = props.room.timelineNewestMessageEventId;
 		if (newestEventId === props.lastReadEventId) {
 			return false;
 		}

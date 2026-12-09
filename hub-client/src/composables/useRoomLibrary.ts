@@ -5,7 +5,8 @@ import { api_synapse } from '@hub-client/logic/core/api';
 import { ApiError } from '@hub-client/logic/core/apiCore';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 
-import type Room from '@hub-client/models/rooms/Room';
+import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 
@@ -92,7 +93,7 @@ const useRoomLibrary = () => {
 	/**
 	 * @returns whether the file was removed from the library
 	 */
-	async function removeFromTimeline(room: Room, eventId: string, signedEvents: Array<MatrixEvent>): Promise<boolean> {
+	async function removeFromTimeline(room: PHRoom, eventId: string, signedEvents: PHEVENT[]): Promise<boolean> {
 		try {
 			await pubhubsStore.deleteLibraryMessage(room.roomId, eventId);
 		} catch (error) {

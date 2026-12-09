@@ -7,16 +7,17 @@ import { describe, expect, test, vi } from 'vitest';
 import MessageVideoCall from '@hub-client/components/rooms/MessageVideoCall.vue';
 import RoomMessageBubble from '@hub-client/components/rooms/RoomMessageBubble.vue';
 
-// Logic
-import { setUpi18n } from '@hub-client/i18n';
 import { PubHubsMgType } from '@hub-client/logic/core/events';
 
 // Models
-import { TimelineEvent } from '@hub-client/models/events/TimelineEvent';
+import { PHEVENT } from '@hub-client/models/events/PHEvent';
 import type { Room } from '@hub-client/models/rooms/Room';
 
 // Stores
 import { useRooms } from '@hub-client/stores/rooms';
+
+// Logic
+import { setUpi18n } from '@hub-client/i18n';
 
 const ROOM_ID = '!videocall:example.org';
 const EVENT_ID = '$videocallstart:example.org';
@@ -44,14 +45,14 @@ vi.stubGlobal(
 
 /**
  * RoomMessageBubble accepts three prop shapes and unwraps them in its `event` computed.
- * A TimelineEvent keeps the real event at `.matrixEvent.event`, so handing the wrapper
+ * A PHEVENT keeps the real event at `.matrixEvent.event`, so handing the wrapper
  * straight to a child leaves that child without an event_id - which made MessageVideoCall
  * treat every incoming call as an already-ended one.
  *
  * The real constructor does unrelated work (threads, event handlers), so build the wrapper
  * from the prototype: only `instanceof` and `.matrixEvent.event` matter here.
  */
-function makeTimelineEvent(): TimelineEvent {
+function makeTimelineEvent(): PHEVENT {
 	const rawEvent = {
 		event_id: EVENT_ID,
 		room_id: ROOM_ID,
@@ -65,7 +66,7 @@ function makeTimelineEvent(): TimelineEvent {
 		},
 	};
 
-	return Object.assign(Object.create(TimelineEvent.prototype), {
+	return Object.assign(Object.create(PHEVENT.prototype), {
 		matrixEvent: {
 			event: rawEvent,
 			getContent: () => rawEvent.content,
@@ -73,7 +74,7 @@ function makeTimelineEvent(): TimelineEvent {
 		},
 		roomId: ROOM_ID,
 		_isDeleted: false,
-	}) as TimelineEvent;
+	}) as PHEVENT;
 }
 
 /** Only the room methods the bubble's template calls while rendering. */
@@ -82,9 +83,9 @@ function makeRoom(): Room {
 		roomId: ROOM_ID,
 		getHideState: () => false,
 		getPowerLevel: () => 0,
-		getType: () => 'ph.messages.default',
-		isDirectMessageRoom: () => false,
-		isForumRoom: () => false,
+		type: 'ph.messages.default',
+		isDirectMessageRoom: false,
+		isForumRoom: false,
 		setCurrentThreadId: () => undefined,
 		// read via useRooms().currentRoom by the expert-verification composable
 		getVerifications: () => [],
@@ -97,7 +98,7 @@ function mountBubble() {
 		createSpy: vi.fn,
 		// The bubble reads the user store, whose `user` getter asserts a client is present.
 		initialState: {
-			user: { userId: '@me:example.org', client: { getUser: () => undefined } },
+			user: { userId: '@me:example.org' },
 		},
 	});
 

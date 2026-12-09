@@ -1,8 +1,10 @@
 // Models
 import type { MentionMatch, MessageSegment } from '@hub-client/models/components/TMessage';
 
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
+
 // Stores
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
 
 /**
@@ -23,7 +25,7 @@ import { useRooms } from '@hub-client/stores/rooms';
  */
 export function useMentionsDisplay() {
 	const rooms = useRooms();
-	const pubhubs = usePubhubsStore();
+	const matrixService = useMatrixService();
 
 	/**
 	 * Parse a message body to extract valid mention tokens.
@@ -34,7 +36,7 @@ export function useMentionsDisplay() {
 	 * - A second `~` indicates the end of the identifier.
 	 *
 	 * Validation rules:
-	 * - User mentions are valid only if `pubhubs.client.getUser(id)` exists.
+	 * - User mentions are valid only if `matrixService.getUser(id)` exists.
 	 * - Room mentions are valid only if `rooms.getTPublicRoom(id)` exists.
 	 *
 	 * Example:
@@ -63,7 +65,7 @@ export function useMentionsDisplay() {
 			const end = matchStart + match[0].length;
 
 			// Validate
-			const tokenName = marker === '#' ? rooms.getTPublicRoom(id)?.name : pubhubs.client.getUser(id)?.rawDisplayName;
+			const tokenName = marker === '#' ? rooms.getTPublicRoom(id)?.name : matrixService.getUser(id)?.rawDisplayName;
 
 			if (tokenName) {
 				mentions.push({

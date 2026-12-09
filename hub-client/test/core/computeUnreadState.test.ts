@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { computeUnreadState } from '@hub-client/models/rooms/Room';
+import { computeUnreadState } from '@hub-client/models/rooms/PHRoom';
 import type { StoredUnreadInfo } from '@hub-client/models/rooms/unreadInfoCache';
 
 // Alias for readability: undefined means "not available" (⊥ in the model).

@@ -8,17 +8,7 @@ function info(lastVisibleTs: number, lastReadAllTs?: number): StoredUnreadInfo {
 
 // Cover both ends of the optional field for lastReadAllTs by mixing defined
 // and undefined values across operands.
-const VARIANTS: StoredUnreadInfo[] = [
-	info(0),
-	info(0, 0),
-	info(5),
-	info(5, 5),
-	info(5, 10),
-	info(10, 5),
-	info(10),
-	info(100, 50),
-	info(50, 100),
-];
+const VARIANTS: StoredUnreadInfo[] = [info(0), info(0, 0), info(5), info(5, 5), info(5, 10), info(10, 5), info(10), info(100, 50), info(50, 100)];
 
 describe('mergeStoredUnreadInfo', () => {
 	test('is associative for every triple of variants', () => {

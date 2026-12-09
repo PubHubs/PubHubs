@@ -10,8 +10,8 @@ import { type TRoomCreate, type TState } from '@hub-client/models/events/TStateE
 import { type RoomMembers } from '@hub-client/models/hubmanagement/types/roomMembers';
 import { type TUserAccount } from '@hub-client/models/users/TUser';
 
-// Stores
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 // TODO: Too many requests are needed to get information about the Hub.
 // This needs to be optimized
@@ -21,8 +21,6 @@ export class ManagementUtils {
 	// Utility function for room name and power level extraction
 	// This utility function only helps to maintain the goal of getting user permissions.
 	static async getRoomNameAndPowerLevel(roomId: string, userId: string) {
-		const pubhubs = usePubhubsStore();
-
 		const roomState = await APIService.adminGetRoomState(roomId);
 
 		// Extract room name
@@ -45,7 +43,7 @@ export class ManagementUtils {
 		const userPowerLevel = powerLevelOf(powerLevelsContent, userId);
 
 		// Check whether admin has rights to the room i.e., admin has created the room.
-		const adminPowerLevel = powerLevelOf(powerLevelsContent, pubhubs.getUserId);
+		const adminPowerLevel = powerLevelOf(powerLevelsContent, useMatrixService().userId);
 
 		return { roomId, roomName, userPowerLevel, isPublicRoom, adminPowerLevel: adminPowerLevel };
 	}

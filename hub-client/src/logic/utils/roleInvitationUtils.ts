@@ -1,5 +1,5 @@
 // Packages
-import { type IRoomEvent, type MatrixClient } from 'matrix-js-sdk';
+import { type IRoomEvent } from 'matrix-js-sdk';
 
 // Logic
 import { PubHubsMgType } from '@hub-client/logic/core/events';
@@ -8,6 +8,9 @@ import { createLogger } from '@hub-client/logic/logging/Logger';
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
+
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 // Types
 enum RoleInvitationStatus {
@@ -88,16 +91,16 @@ const roleInvitationPowerLevel = (invitation: TRoleInvitation): number =>
  * Removes the request and the disclosure from the DM, which is what closes an invitation. Failures are only logged: a
  * leftover message just lists the invitation again.
  */
-const redactRoleInvitation = async (client: Pick<MatrixClient, 'redactEvent'>, invitation: TRoleInvitation): Promise<void> => {
+const redactRoleInvitation = async (invitation: TRoleInvitation): Promise<void> => {
 	try {
-		await client.redactEvent(invitation.disclosureRoomId, invitation.requestEventId);
+		await useMatrixService().redactEvent(invitation.disclosureRoomId, invitation.requestEventId);
 	} catch (error) {
 		logger.error('Failed to redact disclosure request event:', error);
 	}
 
 	if (invitation.disclosedEventId) {
 		try {
-			await client.redactEvent(invitation.disclosureRoomId, invitation.disclosedEventId);
+			await useMatrixService().redactEvent(invitation.disclosureRoomId, invitation.disclosedEventId);
 		} catch (error) {
 			logger.error('Failed to redact disclosed event:', error);
 		}

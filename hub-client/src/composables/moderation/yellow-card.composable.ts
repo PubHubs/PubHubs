@@ -1,5 +1,4 @@
 // Packages
-import { type MatrixEvent, RoomEvent } from 'matrix-js-sdk';
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
 
 import { type useModerationBase } from '@hub-client/composables/moderation/base.composable';
@@ -9,7 +8,8 @@ import { PubHubsStateEventType } from '@hub-client/logic/core/events';
 import { MatrixEventType } from '@hub-client/models/constants';
 import { type TYellowCardEntry, type TYellowCardEventContent, type TYellowCardStateEvent } from '@hub-client/models/events/TYellowCardEvent';
 
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+import { useMatrixService } from '@hub-client/services/matrix.service';
+
 import { useUser } from '@hub-client/stores/user';
 
 // Types
@@ -22,7 +22,6 @@ type TYellowCardInfo = {
 
 function useModerationYellowCard(base: ReturnType<typeof useModerationBase>) {
 	// Stores
-	const pubhubsStore = usePubhubsStore();
 	const userStore = useUser();
 	const { getCurrentRoom } = base;
 
@@ -84,7 +83,7 @@ function useModerationYellowCard(base: ReturnType<typeof useModerationBase>) {
 	const sendYellowCards = async (roomId: string, warnings: Record<string, TYellowCardEntry>): Promise<void> => {
 		const content: TYellowCardEventContent = { warnings };
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Custom PubHubs state event type
-		await pubhubsStore.client.sendStateEvent(roomId, PubHubsStateEventType.YellowCard as any, content, '');
+		await useMatrixService().sendStateEvent(roomId, PubHubsStateEventType.YellowCard as any, content);
 	};
 
 	/**
@@ -92,16 +91,7 @@ function useModerationYellowCard(base: ReturnType<typeof useModerationBase>) {
 	 * Local lookup only: sliding sync keeps the room's account data in memory.
 	 */
 	const syncAcceptedFromAccountData = (): void => {
-		acceptedIssuedAt.value = getCurrentRoom()?.getAcceptedYellowCard()?.issued_at;
-	};
-
-	/**
-	 * RoomEvent.AccountData fires for every account data type in the room (read markers, tags),
-	 * so ignore everything but ours instead of re-reading on unrelated traffic.
-	 */
-	const onRoomAccountData = (event: MatrixEvent): void => {
-		if (event.getType() !== MatrixEventType.YellowCardAccepted) return;
-		syncAcceptedFromAccountData();
+		acceptedIssuedAt.value = getCurrentRoom()?.acceptedYellowCard?.issued_at;
 	};
 
 	/**
@@ -140,8 +130,7 @@ function useModerationYellowCard(base: ReturnType<typeof useModerationBase>) {
 		const info = currentUserYellowCardInfo.value;
 		if (!info) return;
 
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Custom PubHubs room account data type
-		await pubhubsStore.client.setRoomAccountData(roomId, MatrixEventType.YellowCardAccepted as any, { issued_at: info.issued_at });
+		await useMatrixService().setRoomAccountData(roomId, MatrixEventType.YellowCardAccepted, { issued_at: info.issued_at });
 		acceptedIssuedAt.value = info.issued_at;
 	};
 
@@ -177,11 +166,7 @@ function useModerationYellowCard(base: ReturnType<typeof useModerationBase>) {
 
 			syncAcceptedFromAccountData();
 
-			const matrixRoom = getCurrentRoom()?.matrixRoom;
-			if (!matrixRoom) return;
-
-			matrixRoom.on(RoomEvent.AccountData, onRoomAccountData);
-			unsubscribe = () => matrixRoom.off(RoomEvent.AccountData, onRoomAccountData);
+			unsubscribe = getCurrentRoom()?.onAccountData(MatrixEventType.YellowCardAccepted, syncAcceptedFromAccountData);
 		},
 		{ immediate: true },
 	);

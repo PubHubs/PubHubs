@@ -46,7 +46,7 @@
 								:data-thread-id="item.eventId"
 							>
 								<ForumPostCard
-									:event="item.event as TimelineEvent"
+									:event="item.event as PHEVENT"
 									:room="room"
 								></ForumPostCard>
 							</li>
@@ -97,8 +97,8 @@
 	import { getVoteScore } from '@hub-client/logic/forum/votes';
 
 	// Models
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
-	import type Room from '@hub-client/models/rooms/Room';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import { useRooms } from '@hub-client/stores/rooms';
@@ -106,7 +106,7 @@
 	import { useUser } from '@hub-client/stores/user';
 
 	const props = defineProps<{
-		room: Room;
+		room: PHRoom;
 	}>();
 
 	enum FeedSort {
@@ -126,21 +126,21 @@
 	const sortMode = ref(FeedSort.Trending);
 
 	const events = computed(() => {
-		return props.room.getTimeline().filter((event) => !event.isDeleted && !event.matrixEvent.isRedacted());
+		return props.room.timeline.filter((event) => !event.isDeleted && !event.isRedacted);
 	});
 
-	const replyCount = (event: TimelineEvent): number => {
-		return rooms.threadLengths[props.room.roomId]?.[event.matrixEvent.getId()!] ?? 0;
+	const replyCount = (event: PHEVENT): number => {
+		return rooms.threadLengths[props.room.roomId]?.[event.id!] ?? 0;
 	};
 
 	// Most recent activity first: a new comment bumps the post
-	const byActivity = (a: TimelineEvent, b: TimelineEvent): number => {
+	const byActivity = (a: PHEVENT, b: PHEVENT): number => {
 		return b.latestThreadEventTimestamp - a.latestThreadEventTimestamp;
 	};
 
 	// Most recently created post first
-	const byCreated = (a: TimelineEvent, b: TimelineEvent): number => {
-		return b.matrixEvent.getTs() - a.matrixEvent.getTs();
+	const byCreated = (a: PHEVENT, b: PHEVENT): number => {
+		return b.timestamp - a.timestamp;
 	};
 
 	/**
@@ -150,7 +150,7 @@
 	 * - Newest: purely by post creation date.
 	 * - Top: purely popularity-based.
 	 */
-	const orderedEvents = computed<TimelineEvent[]>(() => {
+	const orderedEvents = computed<PHEVENT[]>(() => {
 		// Thread activity (latestThreadEventTimestamp) is not reactive itself; depend on the
 		// room's threadLengths so the feed re-sorts when thread info loads or a comment arrives.
 		void Object.values(rooms.threadLengths[props.room.roomId] ?? {});
@@ -159,11 +159,11 @@
 		// Compute vote scores once per event
 		const scores = new Map<string, number>();
 		for (const event of list) {
-			scores.set(event.matrixEvent.getId()!, getVoteScore(props.room, event.matrixEvent.getId()!));
+			scores.set(event.id!, getVoteScore(props.room, event.id!));
 		}
-		const byVoteScore = (a: TimelineEvent, b: TimelineEvent) => (scores.get(b.matrixEvent.getId()!) ?? 0) - (scores.get(a.matrixEvent.getId()!) ?? 0);
+		const byVoteScore = (a: PHEVENT, b: PHEVENT) => (scores.get(b.id!) ?? 0) - (scores.get(a.id!) ?? 0);
 
-		const byPopularity = (a: TimelineEvent, b: TimelineEvent) => byVoteScore(a, b) || replyCount(b) - replyCount(a) || byActivity(a, b);
+		const byPopularity = (a: PHEVENT, b: PHEVENT) => byVoteScore(a, b) || replyCount(b) - replyCount(a) || byActivity(a, b);
 
 		if (sortMode.value === FeedSort.Newest) {
 			return list.sort(byCreated);
@@ -174,7 +174,7 @@
 
 		// Trending: bucket per calendar day of last activity, newest day first
 		list.sort(byActivity);
-		const buckets = new Map<string, TimelineEvent[]>();
+		const buckets = new Map<string, PHEVENT[]>();
 		for (const event of list) {
 			const day = new Date(event.latestThreadEventTimestamp).toDateString();
 			const bucket = buckets.get(day);
@@ -190,13 +190,13 @@
 	// The ordered feed as searchable records for FilterableList
 	const feedItems = computed(() => {
 		return orderedEvents.value.map((event) => {
-			const content = event.matrixEvent.event.content;
+			const content = event.event.content;
 			return {
 				event,
-				eventId: event.matrixEvent.getId()!,
+				eventId: event.id!,
 				title: content?.body ?? '',
 				description: content?.ph_topic_body ?? content?.description ?? '',
-				author: user.userDisplayName(event.matrixEvent.getSender()!) ?? '',
+				author: user.userDisplayName(event.sender!) ?? '',
 			};
 		});
 	});

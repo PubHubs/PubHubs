@@ -20,8 +20,10 @@ import { DisclosurePurpose } from '@hub-client/models/components/signedMessages'
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
+// Services
+import { useMatrixService } from '@hub-client/services/matrix.service';
+
 // Stores
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
 import { useUser } from '@hub-client/stores/user';
 
@@ -31,7 +33,6 @@ import { useUser } from '@hub-client/stores/user';
  * @param userId - The member whose invitations are listed
  */
 function useMemberRoleInvitations(userId: MaybeRefOrGetter<string>) {
-	const pubhubsStore = usePubhubsStore();
 	const roomStore = useRooms();
 	const userStore = useUser();
 	const roles = useRoles();
@@ -85,7 +86,7 @@ function useMemberRoleInvitations(userId: MaybeRefOrGetter<string>) {
 		const found = await Promise.all(
 			dmRoomIds.value.map(async (roomId) => {
 				try {
-					const events = await pubhubsStore.client.createMessagesRequest(roomId, null, MESSAGES_PER_PAGE, Direction.Backward, eventFilter);
+					const events = await useMatrixService().createMessagesRequest(roomId, null, MESSAGES_PER_PAGE, Direction.Backward, eventFilter);
 					return parseRoleInvitations(
 						events?.chunk ?? [],
 						roomId,
@@ -120,8 +121,8 @@ function useMemberRoleInvitations(userId: MaybeRefOrGetter<string>) {
 		busyInvitation.value = invitation;
 		failedInvitation.value = undefined;
 		try {
-			await pubhubsStore.client.setPowerLevel(invitation.roomId, invitation.userId, roleInvitationPowerLevel(invitation));
-			await redactRoleInvitation(pubhubsStore.client, invitation);
+			await useMatrixService().setPowerLevel(invitation.roomId, invitation.userId, roleInvitationPowerLevel(invitation));
+			await redactRoleInvitation(invitation);
 			removeInvitation(invitation);
 			return true;
 		} catch (error) {
@@ -136,7 +137,7 @@ function useMemberRoleInvitations(userId: MaybeRefOrGetter<string>) {
 	const decline = async (invitation: TRoleInvitation): Promise<void> => {
 		busyInvitation.value = invitation;
 		failedInvitation.value = undefined;
-		await redactRoleInvitation(pubhubsStore.client, invitation);
+		await redactRoleInvitation(invitation);
 		removeInvitation(invitation);
 		busyInvitation.value = undefined;
 	};

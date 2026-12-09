@@ -55,7 +55,7 @@
 
 	// Models
 	import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
 	// Stores
@@ -67,7 +67,7 @@
 			required: true,
 		},
 		room: {
-			type: Room,
+			type: PHRoom,
 			require: false,
 			default: undefined,
 		},

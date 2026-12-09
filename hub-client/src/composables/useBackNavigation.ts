@@ -26,7 +26,7 @@ export function useBackNavigation() {
 	// An open forum post is a route, not component state: leaving it is a navigation back to the feed
 	const forumPostIsOpen = computed(() => {
 		const route = router.currentRoute.value;
-		return route.name === 'room' && !!route.params.topicId && !!rooms.currentRoom?.isForumRoom();
+		return route.name === 'room' && !!route.params.topicId && !!rooms.currentRoom?.isForumRoom;
 	});
 
 	const canGoBack = computed(() => sidebar.isOpen.value || forumPostIsOpen.value);

@@ -11,7 +11,7 @@
 		>
 			<span class="text-label-tiny shrink-0 text-white">{{ t('videocall.self_label') }}</span>
 			<RoomBadge
-				v-if="rooms.currentRoom && !rooms.currentRoom.isDirectMessageRoom()"
+				v-if="rooms.currentRoom && !rooms.currentRoom.isDirectMessageRoom"
 				class="px-050! min-w-0 border! py-0!"
 				:user="participantUserId"
 				:room-id="rooms.currentRoom.roomId"
@@ -27,7 +27,7 @@
 				:user-display-name="user.userDisplayName(participantUserId)"
 			/>
 			<span
-				v-if="rooms.currentRoom && !rooms.currentRoom.isDirectMessageRoom()"
+				v-if="rooms.currentRoom && !rooms.currentRoom.isDirectMessageRoom"
 				class="text-label-tiny"
 			>
 				<RoomBadge

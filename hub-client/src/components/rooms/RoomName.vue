@@ -7,12 +7,12 @@
 	import { type PropType, computed } from 'vue';
 
 	// Models
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { type RoomListRoom } from '@hub-client/models/rooms/TBaseRoom';
 
 	const props = defineProps({
 		room: {
-			type: Object as PropType<Room | RoomListRoom>,
+			type: Object as PropType<PHRoom | RoomListRoom>,
 			default: undefined,
 		},
 	});

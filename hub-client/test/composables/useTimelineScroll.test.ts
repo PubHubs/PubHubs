@@ -7,7 +7,7 @@ import { defineComponent, h, ref } from 'vue';
 import { getNewTimelineEvents, useTimelineScroll } from '@hub-client/composables/useTimelineScroll';
 
 // Models
-import type { TimelineEvent } from '@hub-client/models/events/TimelineEvent';
+import { PHEVENT } from '@hub-client/models/events/PHEvent';
 import type Room from '@hub-client/models/rooms/Room';
 
 const CURRENT_USER = '@me:hub';
@@ -88,8 +88,8 @@ describe('useTimelineScroll.handleNewMessage', () => {
 });
 
 describe('getNewTimelineEvents', () => {
-	const event = (eventId: string) => ({ matrixEvent: { event: { event_id: eventId } } }) as TimelineEvent;
-	const ids = (events: TimelineEvent[]) => events.map((item) => item.matrixEvent.event.event_id);
+	const event = (eventId: string): PHEVENT => Object.assign(Object.create(PHEVENT.prototype), { matrixEvent: { event: { event_id: eventId } } });
+	const ids = (events: PHEVENT[]) => events.map((item) => item.event.event_id);
 
 	test('returns the events after the last seen one', () => {
 		const timeline = ['$1', '$2', '$3', '$4'].map(event);

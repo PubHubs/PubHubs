@@ -72,7 +72,7 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type MatrixEvent, MsgType } from 'matrix-js-sdk';
+	import { MsgType } from 'matrix-js-sdk';
 	import { type PropType, computed, ref } from 'vue';
 
 	import Button from '@hub-client/components/elements/Button.vue';
@@ -85,6 +85,7 @@
 	import Mask from '@hub-client/components/ui/Mask.vue';
 	import Reaction from '@hub-client/components/ui/Reaction.vue';
 
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 	// Models
 	import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
 
@@ -120,8 +121,8 @@
 	const reason = ref('');
 	const isStewardDeletingOthersMessage = computed(() => props.event.sender !== user.userId);
 
-	function displayReactionInDialog(eventId: string): MatrixEvent[] | undefined {
-		return props.room.getRelatedEvents(eventId).map((x) => x.matrixEvent);
+	function displayReactionInDialog(eventId: string): PHEVENT[] | undefined {
+		return props.room.getRelatedEvents(eventId);
 	}
 
 	function close() {

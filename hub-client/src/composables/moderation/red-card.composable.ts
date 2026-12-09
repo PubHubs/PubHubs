@@ -3,11 +3,10 @@ import { computed, reactive } from 'vue';
 
 import { type useModerationBase } from '@hub-client/composables/moderation/base.composable';
 
-import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+import { useMatrixService } from '@hub-client/services/matrix.service';
 
 function useModerationRedCard(base: ReturnType<typeof useModerationBase>) {
 	// Stores
-	const pubhubsStore = usePubhubsStore();
 	const { membershipEvents } = base;
 
 	// Reactive state
@@ -39,9 +38,9 @@ function useModerationRedCard(base: ReturnType<typeof useModerationBase>) {
 	);
 
 	// Functions
-	const issueRedCard = (roomId: string, userId: string, reason: string) => pubhubsStore.client.ban(roomId, userId, reason);
+	const issueRedCard = (roomId: string, userId: string, reason: string) => useMatrixService().ban(roomId, userId, reason);
 
-	const revokeRedCard = (roomId: string, userId: string) => pubhubsStore.client.unban(roomId, userId);
+	const revokeRedCard = (roomId: string, userId: string) => useMatrixService().unban(roomId, userId);
 
 	const isUserBanned = (userId: string): boolean => {
 		return redCardMembers.value.some((w) => w.userId === userId);

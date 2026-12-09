@@ -24,17 +24,17 @@
 					<H3 class="text-on-surface flex min-w-0">
 						<TruncatedText class="font-headings font-semibold">
 							<PrivateRoomHeader
-								v-if="currentRoom.isPrivateRoom()"
+								v-if="currentRoom.isPrivateRoom"
 								:room="currentRoom"
 								:members="currentRoom.getOtherJoinedAndInvitedMembers()"
 							/>
 							<GroupRoomHeader
-								v-else-if="currentRoom.isGroupRoom()"
+								v-else-if="currentRoom.isGroupRoom"
 								:room="currentRoom"
 								:members="currentRoom.getOtherJoinedAndInvitedMembers()"
 							/>
 							<AdminContactRoomHeader
-								v-else-if="currentRoom.isAdminContactRoom()"
+								v-else-if="currentRoom.isAdminContactRoom"
 								:room="currentRoom"
 								:members="currentRoom.getOtherJoinedAndInvitedMembers()"
 							/>
@@ -99,10 +99,10 @@
 						:remote-participants="remotesNames"
 					/>
 					<RoomThread
-						v-else-if="sidebar.activeTab.value === SidebarTab.Thread && currentRoom?.getCurrentThreadId()"
+						v-else-if="sidebar.activeTab.value === SidebarTab.Thread && currentRoom?.currentThreadId"
 						:room="currentRoom"
-						:scroll-to-event-id="currentRoom.getCurrentEvent()?.eventId"
-						@scrolled-to-event-id="currentRoom.setCurrentEvent(undefined)"
+						:scroll-to-event-id="currentRoom.currentEvent?.eventId"
+						@scrolled-to-event-id="currentRoom.currentEvent = undefined"
 					/>
 				</RoomSidebar>
 			</div>

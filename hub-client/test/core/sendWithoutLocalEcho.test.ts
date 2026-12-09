@@ -1,4 +1,5 @@
 // Packages
+import { type MatrixClient } from 'matrix-js-sdk';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -9,6 +10,9 @@ import { PubHubsMgType } from '@hub-client/logic/core/events';
 
 // Models
 import { Poll, Scheduler } from '@hub-client/models/events/voting/VotingTypes';
+
+// Services
+import { initMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -34,10 +38,10 @@ describe('relation messages are sent without a local echo', () => {
 		setActivePinia(createPinia());
 		pubhubs = usePubhubsStore();
 		sendMessage = vi.fn();
-		pubhubs.client = {
+		initMatrixService({
 			makeTxnId: () => 'txn-1',
 			sendMessage,
-		} as unknown as typeof pubhubs.client;
+		} as unknown as MatrixClient);
 		sendRoomMessage = vi.spyOn(APIService, 'sendRoomMessage').mockResolvedValue({ event_id: '$sent:example.org' });
 	});
 
@@ -105,10 +109,10 @@ describe('voting widget relation events are sent without a local echo', () => {
 		setActivePinia(createPinia());
 		pubhubs = usePubhubsStore();
 		sendEvent = vi.fn();
-		pubhubs.client = {
+		initMatrixService({
 			makeTxnId: () => 'txn-1',
 			sendEvent,
-		} as unknown as typeof pubhubs.client;
+		} as unknown as MatrixClient);
 		sendRoomEvent = vi.spyOn(APIService, 'sendRoomEvent').mockResolvedValue({ event_id: '$sent:example.org' });
 	});
 

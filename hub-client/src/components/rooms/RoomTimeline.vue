@@ -34,24 +34,24 @@
 				<template v-if="reversedTimeline.length > 0">
 					<div
 						v-for="(item, index) in reversedTimeline"
-						:key="item.matrixEvent.event.event_id"
+						:key="item.event.event_id"
 					>
 						<div
-							:id="item.matrixEvent.event.event_id"
+							:id="item.event.event_id"
 							ref="elRoomEvent"
 						>
 							<RoomMessageBubble
 								:active-reaction-panel="activeReactionPanel"
 								:add-whisper-spacing="shouldAddWhisperSpacing(index)"
 								class="room-event"
-								:class="props.eventIdToScroll === item.matrixEvent.event.event_id && 'animate-highlight'"
-								:data-event-id="item.matrixEvent.event.event_id"
+								:class="props.eventIdToScroll === item.event.event_id && 'animate-highlight'"
+								:data-event-id="item.event.event_id"
 								:event="item"
 								:is-followed-by-grouped="isFollowedByGrouped(index)"
 								:is-grouped="isGroupedMessage(index)"
 								:room="room"
 								@clicked-emoticon="sendEmoji"
-								@delete-message="confirmDeleteMessage(item.matrixEvent.event as TMessageEvent, item.isThreadRoot)"
+								@delete-message="confirmDeleteMessage(item.event as TMessageEvent, item.isThreadRoot)"
 								@edit-message="onEditMessage"
 								@edit-poll="onEditPoll"
 								@edit-scheduler="onEditScheduler"
@@ -67,14 +67,14 @@
 									>
 										<Reaction
 											class="pl-800"
-											:message-event-id="item.matrixEvent.event.event_id!"
-											:react-event="onlyReactionEvent(item.matrixEvent.event.event_id!)"
+											:message-event-id="item.event.event_id!"
+											:react-event="onlyReactionEvent(item.event.event_id!)"
 										/>
 									</div>
 								</template>
 							</RoomMessageBubble>
 							<LastReadMarker
-								:current-event-id="item.matrixEvent.event.event_id ?? ''"
+								:current-event-id="item.event.event_id ?? ''"
 								:last-read-event-id="displayedReadMarker ?? undefined"
 								:room="props.room"
 							/>
@@ -163,10 +163,12 @@
 
 	// Models
 	import { RelationType, ScrollPosition, SystemDefaults, TimelineScrollConstants } from '@hub-client/models/constants';
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 	import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
-	import { type TimelineEvent } from '@hub-client/models/events/TimelineEvent';
 	import { type Poll, type Scheduler } from '@hub-client/models/events/voting/VotingTypes';
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
+
+	import { useMatrixService } from '@hub-client/services/matrix.service';
 
 	// Store
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -176,7 +178,7 @@
 
 	const props = defineProps({
 		room: {
-			type: Room,
+			type: PHRoom,
 			required: true,
 		},
 		eventIdToScroll: {
@@ -193,6 +195,7 @@
 	const rooms = useRooms();
 	const user = useUser();
 	const pubhubs = usePubhubsStore();
+	const matrixService = useMatrixService();
 
 	const elRoomTimeline = ref<HTMLElement | null>(null);
 	const elRoomEvent = ref<HTMLElement[]>([]);
@@ -235,7 +238,7 @@
 	 */
 	const reversedTimeline = computed(() => {
 		void timelineVersion.value; // Dependency to trigger re-computation
-		return [...props.room.getChronologicalTimeline()].reverse();
+		return [...props.room.chronologicalTimeline].reverse();
 	});
 
 	/**
@@ -245,18 +248,18 @@
 	function findNearestUnreadThreadAbove(): string | null {
 		if (!elRoomTimeline.value || !settings.isFeatureEnabled(FeatureFlag.notifications)) return null;
 
-		const matrixRoom = pubhubs.client.getRoom(props.room.roomId);
+		const matrixRoom = matrixService.getRoom(props.room.roomId);
 		if (!matrixRoom) return null;
 
 		const containerRect = elRoomTimeline.value.getBoundingClientRect();
 
 		// Walk the chronological timeline (oldest first) and find the latest thread
 		// with unread messages that is above the current viewport.
-		const timeline = props.room.getChronologicalTimeline();
+		const timeline = props.room.chronologicalTimeline;
 		let nearestAbove: string | null = null;
 
 		for (const item of timeline) {
-			const eventId = item.matrixEvent.event.event_id;
+			const eventId = item.event.event_id;
 			if (!eventId) continue;
 
 			const unreadCount = matrixRoom.getThreadUnreadNotificationCount(eventId, NotificationCountType.Total);
@@ -315,10 +318,10 @@
 		const previous = reversedTimeline.value[index + 1]; // Previous chronologically = next index in reversed array
 
 		if (!current || !previous) return false;
-		if (current.matrixEvent.event.sender !== previous.matrixEvent.event.sender) return false;
+		if (current.event.sender !== previous.event.sender) return false;
 
-		const currentMsgType = current.matrixEvent.event.content?.msgtype;
-		const previousMsgType = previous.matrixEvent.event.content?.msgtype;
+		const currentMsgType = current.event.content?.msgtype;
+		const previousMsgType = previous.event.content?.msgtype;
 		if (
 			currentMsgType === PubHubsMgType.AnnouncementMessage ||
 			previousMsgType === PubHubsMgType.AnnouncementMessage ||
@@ -327,8 +330,8 @@
 		)
 			return false;
 
-		const currentTs = current.matrixEvent.event.origin_server_ts || 0;
-		const previousTs = previous.matrixEvent.event.origin_server_ts || 0;
+		const currentTs = current.event.origin_server_ts || 0;
+		const previousTs = previous.event.origin_server_ts || 0;
 		if (currentTs - previousTs > messageGroupGap) return false;
 
 		return true;
@@ -345,8 +348,8 @@
 		const current = reversedTimeline.value[index];
 		const previous = reversedTimeline.value[index + 1];
 		if (!current || !previous) return false;
-		const currentType = current.matrixEvent.event.content?.msgtype;
-		const previousType = previous.matrixEvent.event.content?.msgtype;
+		const currentType = current.event.content?.msgtype;
+		const previousType = previous.event.content?.msgtype;
 		const currentIsWhisper = currentType === PubHubsMgType.WhisperMessage;
 		const previousIsWhisper = previousType === PubHubsMgType.WhisperMessage;
 		const currentIsAnnouncement = currentType === PubHubsMgType.AnnouncementMessage;
@@ -357,7 +360,7 @@
 	// Timeline in chronological order [oldest, ..., newest]
 	const roomTimeLine = computed(() => {
 		void timelineVersion.value; // Dependency to trigger re-computation
-		return props.room.getChronologicalTimeline();
+		return props.room.chronologicalTimeline;
 	});
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -377,9 +380,8 @@
 		// Send final read receipt for last visible event
 		const lastEventId = props.room.getLastVisibleEventId();
 		if (lastEventId && settings.isFeatureEnabled(FeatureFlag.notifications)) {
-			const lastEvent = props.room.findEventById(lastEventId);
-			if (lastEvent) {
-				pubhubs.sendPrivateReceipt(lastEvent, props.room.roomId);
+			if (props.room.findEventById(lastEventId)) {
+				pubhubs.sendPrivateReceipt(lastEventId, props.room.roomId);
 			}
 		}
 
@@ -454,7 +456,7 @@
 	);
 
 	watch(
-		() => props.room.getCurrentEvent(),
+		() => props.room.currentEvent,
 		() => {
 			refreshTimelineVersion();
 			setupEventIntersectionObserver();
@@ -469,17 +471,14 @@
 		() => refreshTimelineVersion(),
 	);
 
-	function onlyReactionEvent(eventId: string) {
-		// To stop from having duplicate events
+	function onlyReactionEvent(eventId: string): PHEVENT[] {
 		// Return a fresh, message-scoped array. Must not read+mutate shared reactive state during render (that caused a self-triggering render effect
-		return props.room
-			.getRelatedEventsByType(eventId, { eventType: EventType.Reaction, contentRelType: RelationType.Annotation })
-			.map((reactEvent) => reactEvent.matrixEvent);
+		return props.room.getRelatedEventsByType(eventId, { eventType: EventType.Reaction, contentRelType: RelationType.Annotation });
 	}
 
-	function reactionExistsForMessage(timelineEvent: TimelineEvent): boolean {
-		if (timelineEvent.isDeleted || timelineEvent.matrixEvent?.isRedacted()) return false;
-		const eventId = timelineEvent.matrixEvent.event.event_id;
+	function reactionExistsForMessage(PHEVENT: PHEVENT): boolean {
+		if (PHEVENT.isDeleted || PHEVENT.isRedacted) return false;
+		const eventId = PHEVENT.event.event_id;
 		if (!eventId) return false;
 		return onlyReactionEvent(eventId).some((event) => !!event.getContent()[RelationType.RelatesTo]?.key);
 	}
@@ -512,12 +511,12 @@
 				.filter((e) => e.isIntersecting)
 				.forEach((entry) => {
 					const eventId = entry.target.id;
-					const timelineEvent = props.room.findTimelinEventById(eventId);
-					if (!timelineEvent) return;
-					if (!timelineEvent.thread.isMatrixThreadSet) {
-						timelineEvent.thread.setMatrixThread(props.room.getOrCreateMatrixThread(eventId));
+					const PHEVENT = props.room.findEventById(eventId);
+					if (!PHEVENT) return;
+					if (!PHEVENT.thread.isMatrixThreadSet) {
+						PHEVENT.thread.setMatrixThread(props.room.getOrCreateMatrixThread(eventId));
 					}
-					timelineEvent.thread.fetchEvents().catch(() => {});
+					PHEVENT.thread.fetchEvents().catch(() => {});
 				});
 		};
 
@@ -537,14 +536,14 @@
 
 		entries.forEach((entry) => {
 			const eventId = entry.target.id;
-			const matrixEvent = props.room.findEventById(eventId);
+			const PHEVENT = props.room.findEventById(eventId);
 
-			if (!matrixEvent || matrixEvent.getType() !== EventType.RoomMessage) {
+			if (!PHEVENT || PHEVENT.type !== EventType.RoomMessage) {
 				return;
 			}
 
-			if (matrixEvent.localTimestamp > newestVisibleTimestamp) {
-				newestVisibleTimestamp = matrixEvent.localTimestamp;
+			if (PHEVENT.localTimestamp > newestVisibleTimestamp) {
+				newestVisibleTimestamp = PHEVENT.localTimestamp;
 				newestVisibleEventId = eventId;
 			}
 		});
@@ -576,9 +575,8 @@
 				updateReadMarker(capturedEventId, capturedTimestamp);
 
 				if (settings.isFeatureEnabled(FeatureFlag.notifications)) {
-					const lastVisibleEvent = props.room.findEventById(capturedEventId);
-					if (lastVisibleEvent) {
-						pubhubs.sendPrivateReceipt(lastVisibleEvent, props.room.roomId);
+					if (props.room.findEventById(capturedEventId)) {
+						pubhubs.sendPrivateReceipt(capturedEventId, props.room.roomId);
 					}
 				}
 			}
@@ -589,17 +587,14 @@
 		props.room.resetFirstVisibleEvent();
 		entries.forEach((entry) => {
 			const eventId = entry.target.id;
-			const matrixEvent = props.room.findEventById(eventId);
-			if (matrixEvent && matrixEvent.getType() === EventType.RoomMessage) {
-				if (props.room.getFirstVisibleTimeStamp() < matrixEvent.localTimestamp || props.room.getFirstVisibleTimeStamp() === 0) {
-					if (matrixEvent.event.event_id) {
-						props.room.setFirstVisibleEventId(matrixEvent.event.event_id);
-					}
-					props.room.setFirstVisibleTimeStamp(matrixEvent.localTimestamp);
+			const PHEVENT = props.room.findEventById(eventId);
+			if (PHEVENT && PHEVENT.type === EventType.RoomMessage) {
+				if (props.room.firstVisibleTimeStamp < PHEVENT.localTimestamp || props.room.firstVisibleTimeStamp === 0) {
+					props.room.setFirstVisibleEvent(PHEVENT.event.event_id, PHEVENT.localTimestamp);
 				}
 			}
 		});
-		const minTimeStamp = props.room.getFirstVisibleEventId();
+		const minTimeStamp = props.room.firstVisibleEventId;
 		const firstReadEvent = props.room.findEventById(minTimeStamp);
 		if (!firstReadEvent || firstReadEvent?.localTimestamp === 0) {
 			return;
@@ -615,8 +610,8 @@
 
 		if (!rooms.currentRoom) return;
 
-		const newMessages = getNewTimelineEvents(props.room.getChronologicalTimeline(), lastSeenNewestEventId, oldTimelineLength, isLoadingPrevious.value);
-		lastSeenNewestEventId = props.room.getChronologicalTimeline().at(-1)?.matrixEvent.event.event_id;
+		const newMessages = getNewTimelineEvents(props.room.chronologicalTimeline, lastSeenNewestEventId, oldTimelineLength, isLoadingPrevious.value);
+		lastSeenNewestEventId = props.room.chronologicalTimeline.at(-1)?.event.event_id;
 
 		// Fresh room load - handle initial scroll and pagination
 		if (oldTimelineLength === 0 && newTimelineLength > 0) {
@@ -642,22 +637,22 @@
 		// Skip during forward pagination - these are loaded messages, not live ones
 		if (!isLoadingNext.value) {
 			newMessages.forEach((item) => {
-				const eventId = item.matrixEvent.event.event_id;
-				const senderId = item.matrixEvent.event.sender;
+				const eventId = item.event.event_id;
+				const senderId = item.event.sender;
 				if (eventId && senderId) {
 					handleNewMessage(eventId, senderId);
 				}
 			});
 		}
 
-		const lastEventMsgType = props.room.getLiveTimelineEvents().at(-1)?.getContent().msgtype;
+		const lastEventMsgType = props.room.liveTimelineEvents.at(-1)?.getContent().msgtype;
 		if (typeof lastEventMsgType === 'string') {
 			if (lastEventMsgType in PubHubsInvisibleMsgType) {
 				return;
 			}
 		}
 
-		let newestEventId = props.room.getRoomNewestMessageId();
+		let newestEventId = props.room.roomNewestMessageId;
 
 		// Re-setup observer when timeline changes (ensures all handlers are attached)
 		if (newestEventId?.substring(0, 1) === '~') {
@@ -708,7 +703,7 @@
 
 	function waitObservingEvent() {
 		let timer = setInterval(function () {
-			if (props.room.getLiveTimelineNewestEvent()?.event.event_id?.substring(0, 1) !== '~') {
+			if (props.room.liveTimelineNewestEvent?.event.event_id?.substring(0, 1) !== '~') {
 				setupEventIntersectionObserver();
 				clearInterval(timer);
 			}

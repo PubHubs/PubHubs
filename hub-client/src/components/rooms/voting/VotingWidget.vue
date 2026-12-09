@@ -78,7 +78,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type MatrixEvent } from 'matrix-js-sdk';
 	import { type Ref, computed, onMounted, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
@@ -95,6 +94,7 @@
 
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	// Models
+	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 	import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 	import { type TVotingMessageEvent } from '@hub-client/models/events/voting/TVotingMessageEvent';
 	import {
@@ -107,7 +107,7 @@
 		VotingWidgetType,
 		type votesForOption,
 	} from '@hub-client/models/events/voting/VotingTypes';
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	// Stores
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
@@ -132,7 +132,7 @@
 	// Props
 	const props = withDefaults(
 		defineProps<{
-			room: Room;
+			room: PHRoom;
 			event: TVotingMessageEvent;
 		}>(),
 		{},
@@ -465,7 +465,7 @@
 		}
 	}
 
-	function collectNewVotes(events: MatrixEvent[]) {
+	function collectNewVotes(events: PHEVENT[]) {
 		events.forEach((event) => {
 			const id = event.event.event_id;
 			if (!id || processedEventIds.has(id)) return;

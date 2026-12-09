@@ -1,9 +1,14 @@
 // Packages
+import { type MatrixClient } from 'matrix-js-sdk';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 // Stores
 import { SystemDefaults } from '@hub-client/models/constants';
+
+// Services
+import { initMatrixService } from '@hub-client/services/matrix.service';
+
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useRooms } from '@hub-client/stores/rooms';
 
@@ -32,11 +37,11 @@ describe('PubHubs Store', () => {
 			}
 
 			const pubhubs = usePubhubsStore() as Partial<any>;
-			pubhubs.client = mockClient(true);
+			initMatrixService(mockClient(true) as unknown as MatrixClient);
 			let x = await pubhubs.getAllPublicRooms();
 			expect(x).toEqual(['1', '2']);
 			//We cache the public rooms
-			pubhubs.client = mockClient(false);
+			initMatrixService(mockClient(false) as unknown as MatrixClient);
 			x = await pubhubs.getAllPublicRooms();
 			expect(x).toEqual(['1', '2']);
 		});
@@ -44,12 +49,12 @@ describe('PubHubs Store', () => {
 		test('public rooms pagination stops when the server repeats next_batch', async () => {
 			let calls = 0;
 			const pubhubs = usePubhubsStore() as Partial<any>;
-			pubhubs.client = {
+			initMatrixService({
 				publicRooms: () => {
 					calls++;
 					return Promise.resolve({ chunk: [String(calls)], next_batch: 'same' });
 				},
-			};
+			} as unknown as MatrixClient);
 			expect(await pubhubs.getAllPublicRooms()).toEqual(['1', '2']);
 			expect(calls).toBe(2);
 		});
@@ -57,12 +62,12 @@ describe('PubHubs Store', () => {
 		test('public rooms pagination stops on an empty page', async () => {
 			let calls = 0;
 			const pubhubs = usePubhubsStore() as Partial<any>;
-			pubhubs.client = {
+			initMatrixService({
 				publicRooms: () => {
 					calls++;
 					return Promise.resolve({ chunk: calls === 1 ? ['1'] : [], next_batch: `batch${calls}` });
 				},
-			};
+			} as unknown as MatrixClient);
 			expect(await pubhubs.getAllPublicRooms()).toEqual(['1']);
 			expect(calls).toBe(2);
 		});
@@ -70,12 +75,12 @@ describe('PubHubs Store', () => {
 		test('public rooms pagination stops at the page limit', async () => {
 			let calls = 0;
 			const pubhubs = usePubhubsStore() as Partial<any>;
-			pubhubs.client = {
+			initMatrixService({
 				publicRooms: () => {
 					calls++;
 					return Promise.resolve({ chunk: [String(calls)], next_batch: `batch${calls}` });
 				},
-			};
+			} as unknown as MatrixClient);
 			const result = await pubhubs.getAllPublicRooms();
 			expect(calls).toBe(SystemDefaults.maxPublicRoomsPages);
 			expect(result.length).toBe(SystemDefaults.maxPublicRoomsPages);
@@ -85,12 +90,12 @@ describe('PubHubs Store', () => {
 			let calls = 0;
 			let respond: (value: { chunk: string[] }) => void = () => {};
 			const pubhubs = usePubhubsStore() as Partial<any>;
-			pubhubs.client = {
+			initMatrixService({
 				publicRooms: () => {
 					calls++;
 					return new Promise((resolve) => (respond = resolve));
 				},
-			};
+			} as unknown as MatrixClient);
 
 			// A second caller while the first request is in flight must not get the still-empty cache.
 			const first = pubhubs.getAllPublicRooms();
@@ -103,31 +108,30 @@ describe('PubHubs Store', () => {
 
 		test('failed public rooms listing is retried on the next call', async () => {
 			const pubhubs = usePubhubsStore() as Partial<any>;
-			pubhubs.client = {
+			initMatrixService({
 				publicRooms: () => Promise.reject(new Error('network')),
-			};
+			} as unknown as MatrixClient);
 			await expect(pubhubs.getAllPublicRooms()).rejects.toThrow('network');
 
-			pubhubs.client = { publicRooms: () => Promise.resolve({ chunk: ['1'] }) };
+			initMatrixService({ publicRooms: () => Promise.resolve({ chunk: ['1'] }) } as unknown as MatrixClient);
 			expect(await pubhubs.getAllPublicRooms()).toEqual(['1']);
 		});
 
 		test('getPublicRoomsSafe falls back to the cached list on failure', async () => {
 			const pubhubs = usePubhubsStore() as Partial<any>;
-			pubhubs.client = { publicRooms: () => Promise.resolve({ chunk: ['1'] }) };
+			initMatrixService({ publicRooms: () => Promise.resolve({ chunk: ['1'] }) } as unknown as MatrixClient);
 			await pubhubs.getAllPublicRooms();
 
-			pubhubs.client = { publicRooms: () => Promise.reject(new Error('network')) };
+			initMatrixService({ publicRooms: () => Promise.reject(new Error('network')) } as unknown as MatrixClient);
 			expect(await pubhubs.getPublicRoomsSafe(true)).toEqual(['1']);
 		});
 
 		test('fetchPublicRooms does not reject and keeps the current list on failure', async () => {
-			const pubhubs = usePubhubsStore() as Partial<any>;
 			const rooms = useRooms();
-			pubhubs.client = { publicRooms: () => Promise.resolve({ chunk: [{ room_id: '!a', name: 'A' }] }) };
+			initMatrixService({ publicRooms: () => Promise.resolve({ chunk: [{ room_id: '!a', name: 'A' }] }) } as unknown as MatrixClient);
 			expect(await rooms.fetchPublicRooms()).toBe(true);
 
-			pubhubs.client = { publicRooms: () => Promise.reject(new Error('network')) };
+			initMatrixService({ publicRooms: () => Promise.reject(new Error('network')) } as unknown as MatrixClient);
 			expect(await rooms.fetchPublicRooms(true)).toBe(false);
 			expect(rooms.publicRooms).toEqual([{ room_id: '!a', name: 'A' }]);
 		});
@@ -136,11 +140,11 @@ describe('PubHubs Store', () => {
 			const pubhubs = usePubhubsStore() as Partial<any>;
 			const rooms = useRooms();
 			const matrixRoom = { roomId: '!a', name: 'A' };
-			pubhubs.client = {
+			initMatrixService({
 				publicRooms: () => Promise.reject(new Error('network')),
 				joinRoom: () => Promise.resolve(matrixRoom),
 				store: { storeRoom: vi.fn() },
-			};
+			} as unknown as MatrixClient);
 			const initRoom = vi.spyOn(rooms, 'initRoomsWithMatrixRoom').mockImplementation(() => {});
 			vi.spyOn(rooms, 'updateRoomList').mockImplementation(() => {});
 

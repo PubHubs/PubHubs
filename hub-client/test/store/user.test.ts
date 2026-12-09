@@ -1,6 +1,10 @@
 // Packages
+import { type MatrixClient } from 'matrix-js-sdk';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+// Services
+import { initMatrixService } from '@hub-client/services/matrix.service';
 
 // Stores
 import { useUser } from '@hub-client/stores/user';
@@ -37,6 +41,8 @@ function roomData(...members: { sender: string; displayname?: string | null; ava
 	} as any;
 }
 
+const initClient = (client: object) => initMatrixService(client as unknown as MatrixClient);
+
 const client = {
 	isSynapseAdministrator: () => {
 		return true;
@@ -54,7 +60,7 @@ describe('User Store', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia());
 		user = useUser();
-		user.setClient({
+		initClient({
 			getUser: (userId) => (userId === 'test' ? { userId: userId } : undefined),
 		});
 	});
@@ -73,9 +79,11 @@ describe('User Store', () => {
 
 		test('isAdmin', async () => {
 			expect(user.isAdmin).toEqual(false);
-			await user.fetchIsAdministrator(client);
+			initClient(client);
+			await user.fetchIsAdministrator();
 			expect(user.isAdmin).toEqual(true);
-			await user.fetchIsAdministrator(clientError);
+			initClient(clientError);
+			await user.fetchIsAdministrator();
 			expect(user.isAdmin).toEqual(false);
 		});
 	});
@@ -136,7 +144,7 @@ describe('User Store', () => {
 		});
 
 		test('removing the avatar clears it without downloading anything', async () => {
-			user.setClient({ setAvatarUrl: async () => ({}) });
+			initClient({ setAvatarUrl: async () => ({}) });
 			user.setUserId(alice);
 			await user.loadFromSlidingSync(roomData({ sender: alice, displayname: 'Alice', avatar_url: 'mxc://a' }));
 			getAuthorizedMediaUrl.mockClear();
@@ -149,7 +157,7 @@ describe('User Store', () => {
 		});
 
 		test('an own avatar change that a member event brought first is not downloaded again', async () => {
-			user.setClient({ setAvatarUrl: async () => ({}) });
+			initClient({ setAvatarUrl: async () => ({}) });
 			user.setUserId(alice);
 			await user.loadFromSlidingSync(roomData({ sender: alice, displayname: 'Alice', avatar_url: 'mxc://b' }));
 			getAuthorizedMediaUrl.mockClear();
@@ -159,7 +167,7 @@ describe('User Store', () => {
 		});
 
 		test('an avatar the server refused is not downloaded and changes nothing', async () => {
-			user.setClient({
+			initClient({
 				setAvatarUrl: async () => {
 					throw new Error('refused');
 				},

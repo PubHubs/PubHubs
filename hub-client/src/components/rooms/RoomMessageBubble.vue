@@ -107,7 +107,7 @@
 							/>
 
 							<RoomBadge
-								v-if="hasBeenVisible && !room.isDirectMessageRoom()"
+								v-if="hasBeenVisible && !room.isDirectMessageRoom"
 								class="inline-block"
 								:user="event.sender!"
 								:room-id="event.room_id ?? room.roomId"
@@ -245,7 +245,7 @@
 									threadReplyCount <= 0 &&
 									!msgIsNotSend &&
 									!redactedMessage &&
-									!props.room.isDirectMessageRoom()
+									!props.room.isDirectMessageRoom
 								"
 								class="text-accent-primary hover:bg-accent-primary hover:text-on-accent-primary p-050 hidden items-center justify-center rounded-md transition-all duration-300 ease-in-out group-focus-within:flex group-hover:flex hover:w-fit hover:cursor-pointer"
 								:title="t('message.reply_in_thread')"
@@ -277,7 +277,7 @@
 							>
 								<!-- The actual message content goes here as a slot -->
 								<PrivilegedMessageBody
-									v-if="isPrivilegedMessage && !DirectRooms.includes(room.getType() as RoomType)"
+									v-if="isPrivilegedMessage && !DirectRooms.includes(room.type as RoomType)"
 									:event="privilegedEventContent"
 								/>
 								<MessageSigned
@@ -325,7 +325,7 @@
 							<!-- Non-hidden messages render directly -->
 							<template v-else-if="!redactedMessage">
 								<PrivilegedMessageBody
-									v-if="isPrivilegedMessage && !DirectRooms.includes(room.getType() as RoomType)"
+									v-if="isPrivilegedMessage && !DirectRooms.includes(room.type as RoomType)"
 									:event="privilegedEventContent"
 								/>
 								<MessageSigned
@@ -391,7 +391,7 @@
 
 					<!-- View-thread affordance: visible when this message has thread replies and we're not already inside the thread view. -->
 					<button
-						v-if="threadReplyCount > 0 && !viewFromThread && !redactedMessage && !room.isDirectMessageRoom() && !room.isForumRoom()"
+						v-if="threadReplyCount > 0 && !viewFromThread && !redactedMessage && !room.isDirectMessageRoom && !room.isForumRoom"
 						type="button"
 						class="text-accent-primary hover:text-accent-primary/80 text-label-small gap-050 mt-100 inline-flex items-center hover:cursor-pointer hover:underline"
 						@click="replyInThread"
@@ -499,15 +499,15 @@
 	// Models
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	import { RelationType } from '@hub-client/models/constants';
+	import { PHEVENT } from '@hub-client/models/events/PHEvent';
 	import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 	import { type TMessageEvent, type TMessageEventContent, type TVideoCallMessageEventContent } from '@hub-client/models/events/TMessageEvent';
 	import { type TAnnouncementMessageEventContent, type TWhisperMessageEventContent } from '@hub-client/models/events/TMessageEvent';
 	import { type TFileMessageEventContent } from '@hub-client/models/events/TMessageEvent';
 	import { type TImageMessageEventContent } from '@hub-client/models/events/TMessageEvent';
-	import { TimelineEvent } from '@hub-client/models/events/TimelineEvent';
 	import { type TVotingMessageEvent } from '@hub-client/models/events/voting/TVotingMessageEvent';
 	import { type Poll, type Scheduler } from '@hub-client/models/events/voting/VotingTypes';
-	import type Room from '@hub-client/models/rooms/Room';
+	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { DirectRooms, type RoomType } from '@hub-client/models/rooms/TBaseRoom';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -528,10 +528,10 @@
 			activeReactionPanel?: string | null;
 			addWhisperSpacing?: boolean;
 			deleteMessageDialog?: boolean;
-			event: TimelineEvent | MatrixEvent | TMessageEvent<TMessageEventContent>; // different types can be passed, they are cast to usable types in the computed event
+			event: PHEVENT | MatrixEvent | TMessageEvent<TMessageEventContent>; // different types can be passed, they are cast to usable types in the computed event
 			isFollowedByGrouped?: boolean;
 			isGrouped?: boolean;
-			room: Room;
+			room: PHRoom;
 			showActions?: boolean;
 			viewFromThread?: boolean;
 		}>(),
@@ -653,18 +653,18 @@
 	 * Different types can be passed in props.event, this selects the event property from each type
 	 */
 	const event = computed(() => {
-		if (props.event instanceof TimelineEvent) return props.event.matrixEvent.event;
+		if (props.event instanceof PHEVENT) return props.event.event;
 		if (props.event instanceof MatrixEvent) return props.event.event;
 		return props.event as TMessageEvent<TMessageEventContent>;
 	});
 
 	// MessageVideoCall identifies the call by event_id and reads content.timestamp, so it needs the
-	// unwrapped event above - handing it props.event leaves both undefined for the TimelineEvent and
+	// unwrapped event above - handing it props.event leaves both undefined for the PHEVENT and
 	// MatrixEvent shapes, which made every incoming call look like an already-ended one.
 	const videoCallEvent = computed(() => event.value as TMessageEvent<TVideoCallMessageEventContent>);
 
 	const deletedEvent = computed(() => {
-		if (props.event instanceof TimelineEvent) return props.event.isDeleted;
+		if (props.event instanceof PHEVENT) return props.event.isDeleted;
 		return false;
 	});
 
@@ -744,7 +744,7 @@
 	function showReplySnippet(msgType: string): boolean {
 		if (isWhisperMessage.value) return false;
 		// Forum comments render nested under the comment they reply to, so a snippet is redundant
-		if (props.viewFromThread && props.room.isForumRoom()) return false;
+		if (props.viewFromThread && props.room.isForumRoom) return false;
 		if (props.viewFromThread) {
 			if (msgType === MsgType.Image || msgType === MsgType.File) {
 				return false;
@@ -820,7 +820,7 @@
 		const destructive: MenuItem[] = [];
 
 		// User details + direct message (only if sender is not current user and not already in a DM)
-		if (event.value.sender! !== user.userId && !props.room.isDirectMessageRoom()) {
+		if (event.value.sender! !== user.userId && !props.room.isDirectMessageRoom) {
 			social.push({
 				label: t('admin.user_details'),
 				icon: 'user-circle',
@@ -837,7 +837,7 @@
 		if (
 			settings.isFeatureEnabled(FeatureFlag.whisper) &&
 			event.value.sender! !== user.userId &&
-			!props.room.isDirectMessageRoom() &&
+			!props.room.isDirectMessageRoom &&
 			canWhisperFromContextMenu.value
 		) {
 			stewardActions.push({
@@ -915,7 +915,7 @@
 			canReplyInThread.value &&
 			!msgIsNotSend.value &&
 			!redactedMessage.value &&
-			!props.room.isDirectMessageRoom()
+			!props.room.isDirectMessageRoom
 		) {
 			actions.push({
 				label: t('menu.reply_in_thread'),
@@ -942,7 +942,7 @@
 		}
 
 		// Report message (only for other users' messages)
-		if (!redactedMessage.value && event.value.sender !== user.userId && !props.room.isDirectMessageRoom()) {
+		if (!redactedMessage.value && event.value.sender !== user.userId && !props.room.isDirectMessageRoom) {
 			utility.push({
 				label: capitalize(t('moderation.report_message')),
 				icon: 'warning',

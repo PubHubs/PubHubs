@@ -58,7 +58,7 @@
 				<!-- Message preview + Unread badge -->
 				<div class="flex items-center gap-100">
 					<div
-						v-if="room.hasMessages()"
+						v-if="room.hasMessages"
 						class="text-on-surface gap-050 flex min-w-0 flex-1 items-center truncate"
 					>
 						<Icon
@@ -119,7 +119,7 @@
 	import { getOtherRoomMembers } from '@hub-client/logic/utils/roomUtils';
 
 	// Models
-	import Room from '@hub-client/models/rooms/Room';
+	import PHRoom from '@hub-client/models/rooms/PHRoom';
 	import { RoomType, type UnreadState } from '@hub-client/models/rooms/TBaseRoom';
 
 	// Stores
@@ -128,7 +128,7 @@
 	// Props
 	const props = defineProps({
 		room: {
-			type: Room,
+			type: PHRoom,
 			required: true,
 		},
 		unreadState: {
@@ -159,7 +159,7 @@
 	const { formatMentions } = useMentionsDisplay();
 	const avatarOverrideUrl = ref<string | undefined>(undefined);
 
-	const roomType = computed(() => props.room.getType());
+	const roomType = computed(() => props.room.type);
 
 	const displayUserId = computed(() => {
 		if (roomType.value === RoomType.PH_MESSAGES_DM) {
@@ -177,7 +177,7 @@
 				avatarOverrideUrl.value = undefined;
 				return;
 			}
-			if (room.getType() === RoomType.PH_MESSAGES_DM) {
+			if (room.type === RoomType.PH_MESSAGES_DM) {
 				avatarOverrideUrl.value = dmAvatarUrl;
 				return;
 			}
@@ -187,8 +187,8 @@
 	);
 
 	const latestMessageEvent = computed(() => {
-		const events = props.room.getLiveTimelineEvents();
-		const messageEvents = events.filter((event) => event.getType() === EventType.RoomMessage);
+		const events = props.room.liveTimelineEvents;
+		const messageEvents = events.filter((event) => event.type === EventType.RoomMessage);
 		if (messageEvents.length === 0) return undefined;
 		return [...messageEvents].sort((a, b) => b.localTimestamp - a.localTimestamp)[0];
 	});
@@ -254,18 +254,18 @@
 		}
 		if (type === RoomType.PH_MESSAGE_STEWARD_CONTACT) {
 			const source = stewardSourceRoomName(props.room);
-			const count = props.room.getRoomMembers();
+			const count = props.room.memberCount;
 			return source ? `(${source}) · ${count}` : String(count);
 		}
 		if (type === RoomType.PH_MESSAGES_GROUP) {
-			return String(props.room.getRoomMembers());
+			return String(props.room.memberCount);
 		}
 		return '';
 	});
 
 	function getOtherDMUserId(): string | null | undefined {
 		// For avatars - there needs to be a valid user if the override url needs to work.
-		if (roomType.value === RoomType.PH_MESSAGES_GROUP) return event.value?.getSender();
+		if (roomType.value === RoomType.PH_MESSAGES_GROUP) return event.value?.sender;
 		if (roomType.value !== RoomType.PH_MESSAGES_DM) return;
 
 		const otherMembers = getOtherRoomMembers(props.room, userStore.userId);

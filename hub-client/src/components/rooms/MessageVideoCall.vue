@@ -86,7 +86,7 @@
 		if (!currentRoom) return;
 
 		// catch all ended videocalls and calculate their duration
-		const relatedEvents = currentRoom.getRelatedEvents(props.event.event_id).map((x) => x.matrixEvent);
+		const relatedEvents = currentRoom.getRelatedEvents(props.event.event_id);
 		for (const event of relatedEvents) {
 			const newContent = event.event.content as TVideoCallMessageEventContent;
 			if (
@@ -110,7 +110,7 @@
 		}
 
 		await currentRoom.refreshCallActive();
-		if (!currentRoom.hasActiveCall()) {
+		if (!currentRoom.callActive) {
 			callEnded.value = true;
 			if (!duration.value) duration.value = 'Unknown';
 		} else {

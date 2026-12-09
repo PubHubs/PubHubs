@@ -20,7 +20,7 @@
 	import filters from '@hub-client/logic/core/filters';
 
 	// Stores
-	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
+	import { useMatrixService } from '@hub-client/services/matrix.service';
 
 	const props = defineProps({
 		userId: {
@@ -31,16 +31,12 @@
 
 	const { color, textColor } = useUserColor();
 
-	const pubhubs = usePubhubsStore();
-
+	const matrixService = useMatrixService();
 	const user = computed(getMatrixUser);
 	const displayname = computed(getDisplayName);
 
 	function getMatrixUser(): MatrixUser | undefined {
-		if (pubhubs.client.getUser) {
-			return pubhubs.client.getUser(props.userId) ?? undefined;
-		}
-		return undefined;
+		return matrixService.getUser(props.userId) ?? undefined;
 	}
 
 	function getDisplayName(): string {

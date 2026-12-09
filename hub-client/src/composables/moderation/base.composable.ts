@@ -55,7 +55,7 @@ function useModerationBase(room?: Ref<Room | undefined> | Room) {
 	const nonPowerMemberIds = computed(() => {
 		const currentRoom = getCurrentRoom();
 		if (!currentRoom) return [];
-		if (currentRoom.isDirectMessageRoom() && !currentRoom.isGroupRoom()) return [...new Set(allMembers.value)];
+		if (currentRoom.isDirectMessageRoom && !currentRoom.isGroupRoom) return [...new Set(allMembers.value)];
 
 		// Exclude users with power level >= Expert (25)
 		return allMembers.value.filter((id) => currentRoom.getPowerLevel(id) < UserPowerLevel.Expert);
@@ -80,7 +80,7 @@ function useModerationBase(room?: Ref<Room | undefined> | Room) {
 	};
 
 	const stewardSourceRoomName = (room: Room): string => {
-		if (room.getType() !== RoomType.PH_MESSAGE_STEWARD_CONTACT) return '';
+		if (room.type !== RoomType.PH_MESSAGE_STEWARD_CONTACT) return '';
 		const sourceRoomId = room.name.split(',')[0];
 		return roomStore.roomList.find((r) => r.roomId === sourceRoomId)?.name ?? roomStore.fetchRoomById(sourceRoomId)?.name ?? '';
 	};

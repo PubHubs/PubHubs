@@ -26,7 +26,7 @@ const useMatrix = () => {
 	const stopSync = () => store.stopSync();
 	const addRoomSubscription = (roomId: string) => store.addRoomSubscription(roomId);
 
-	const init = async (client: MatrixClient) => {
+	const init = (client: MatrixClient) => {
 		initMatrixService(client);
 
 		// await store.init(); // TODO: Load persisted matrix store data such as subscribedRooms

@@ -1,9 +1,10 @@
 // Packages
-import { EventType, type MatrixEvent } from 'matrix-js-sdk';
+import { EventType } from 'matrix-js-sdk';
 
 // Models
 import { RelationType } from '@hub-client/models/constants';
-import type Room from '@hub-client/models/rooms/Room';
+import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 /**
  * Post votes are plain emoji reactions (m.annotation) with fixed keys, so they ride on the
@@ -17,23 +18,20 @@ enum VoteKey {
 /**
  * All non-redacted vote reactions on an event, deduplicated by reaction event id.
  */
-function getVoteEvents(room: Room, eventId: string): MatrixEvent[] {
+function getVoteEvents(room: PHRoom, eventId: string): PHEVENT[] {
 	const seen = new Set<string>();
-	return room
-		.getRelatedEventsByType(eventId, { eventType: EventType.Reaction, contentRelType: RelationType.Annotation })
-		.map((event) => event.matrixEvent as MatrixEvent)
-		.filter((event) => {
-			const relatesTo = event.getContent()[RelationType.RelatesTo];
-			const reactionEventId = event.getId();
-			if (!reactionEventId || seen.has(reactionEventId)) return false;
-			seen.add(reactionEventId);
-			return (
-				relatesTo?.event_id === eventId &&
-				(relatesTo?.key === VoteKey.Up || relatesTo?.key === VoteKey.Down) &&
-				!event.isRedacted() &&
-				!room.inRedactedMessageIds(reactionEventId)
-			);
-		});
+	return room.getRelatedEventsByType(eventId, { eventType: EventType.Reaction, contentRelType: RelationType.Annotation }).filter((event) => {
+		const relatesTo = event.getContent()[RelationType.RelatesTo];
+		const reactionEventId = event.id;
+		if (!reactionEventId || seen.has(reactionEventId)) return false;
+		seen.add(reactionEventId);
+		return (
+			relatesTo?.event_id === eventId &&
+			(relatesTo?.key === VoteKey.Up || relatesTo?.key === VoteKey.Down) &&
+			!event.isRedacted &&
+			!room.inRedactedMessageIds(reactionEventId)
+		);
+	});
 }
 
 /**
@@ -41,11 +39,11 @@ function getVoteEvents(room: Room, eventId: string): MatrixEvent[] {
  * direction; the server rejects duplicate annotations anyway). Takes the events rather than
  * fetching them, so a caller that already holds them does not look them up twice.
  */
-function tallyVotes(events: MatrixEvent[]): { up: Set<string>; down: Set<string> } {
+function tallyVotes(events: PHEVENT[]): { up: Set<string>; down: Set<string> } {
 	const up = new Set<string>();
 	const down = new Set<string>();
 	for (const event of events) {
-		const sender = event.getSender();
+		const sender = event.sender;
 		if (!sender) continue;
 		if (event.getContent()[RelationType.RelatesTo]?.key === VoteKey.Up) {
 			up.add(sender);
@@ -59,14 +57,14 @@ function tallyVotes(events: MatrixEvent[]): { up: Set<string>; down: Set<string>
 /**
  * The distinct users that voted an event up and down.
  */
-function getVoters(room: Room, eventId: string): { up: Set<string>; down: Set<string> } {
+function getVoters(room: PHRoom, eventId: string): { up: Set<string>; down: Set<string> } {
 	return tallyVotes(getVoteEvents(room, eventId));
 }
 
 /**
  * Vote score of an event: upvoters minus downvoters.
  */
-function getVoteScore(room: Room, eventId: string): number {
+function getVoteScore(room: PHRoom, eventId: string): number {
 	const voters = getVoters(room, eventId);
 	return voters.up.size - voters.down.size;
 }
