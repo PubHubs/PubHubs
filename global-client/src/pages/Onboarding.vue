@@ -106,9 +106,9 @@
 								<template #extra>
 									<div class="flex h-full w-full flex-col items-center justify-center gap-200">
 										<!-- The widget is not there for the first moments of a session, and shows nothing the user can
-										act on once one has failed, so the box is pinned to its own size and the loading state and the
+										act on once one has failed, so the box has a size of its own and the loading state and the
 										retry take the spot the QR code has. -->
-										<div class="relative aspect-square w-full">
+										<div class="relative min-h-4000 w-full max-w-3500 shrink-0">
 											<!-- Loading overlay - uses yivi-web-form class to match Yivi's styling, and covers the widget
 											until it has drawn its own frame -->
 											<div
@@ -120,10 +120,13 @@
 													<P class="text-on-surface-dim text-sm">{{ $t('login.loading_yivi') }}</P>
 												</div>
 											</div>
-											<!-- Yivi injects content here - must be empty -->
+											<!-- Yivi injects content here - must be empty. In the flow rather than pinned to the box, so
+											the box grows with the widget: on a phone the QR state has a 'back' button under the QR
+											code, and a box of a fixed size pushed the QR code up under the widget's header (#2137, as
+											#1984 did on the login page). -->
 											<div
 												ref="yiviMobile"
-												class="yivi-mount absolute inset-0 z-[50]"
+												class="yivi-mount relative z-[50] min-h-4000"
 											/>
 											<!-- Covers whatever the failed session left on screen, which the user cannot use: the
 											restart the widget offers itself sends a request the server has already consumed. -->
@@ -234,9 +237,9 @@
 								<template #right>
 									<div class="flex h-full w-full flex-col items-center justify-center gap-200">
 										<!-- The widget is not there for the first moments of a session, and shows nothing the user can
-										act on once one has failed, so the box is pinned to its own size and the loading state and the
+										act on once one has failed, so the box has a size of its own and the loading state and the
 										retry take the spot the QR code has. -->
-										<div class="relative h-4000 w-full max-w-3500">
+										<div class="relative min-h-4000 w-full max-w-3500">
 											<!-- Loading overlay - uses yivi-web-form class to match Yivi's styling, and covers the widget
 											until it has drawn its own frame -->
 											<div
@@ -248,10 +251,11 @@
 													<P class="text-on-surface-dim text-sm">{{ $t('login.loading_yivi') }}</P>
 												</div>
 											</div>
-											<!-- Yivi injects content here - must be empty -->
+											<!-- Yivi injects content here - must be empty. In the flow, so the box grows with the
+											widget, see the mobile card. -->
 											<div
 												ref="yiviDesktop"
-												class="yivi-mount absolute inset-0 z-[50]"
+												class="yivi-mount relative z-[50] min-h-4000"
 											/>
 											<!-- Covers whatever the failed session left on screen, which the user cannot use: the
 											restart the widget offers itself sends a request the server has already consumed.

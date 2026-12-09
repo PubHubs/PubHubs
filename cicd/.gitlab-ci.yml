@@ -453,6 +453,14 @@ globalclient-unit-test:
     script:
         - npm run test:run --workspace=global-client
 
+# Layout checks that need a real browser engine, see global-client/vitest.browser.config.ts.
+globalclient-browser-test:
+    extends: .node-setup
+    stage: tests
+    script:
+        - npx playwright install --with-deps webkit
+        - npm run test:browser --workspace=global-client
+
 hubclient-unit-test:
     extends: .node-setup
     stage: tests

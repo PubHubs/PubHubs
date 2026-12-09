@@ -11,6 +11,7 @@
 		"test": "NODE_OPTIONS=--no-experimental-webstorage vitest",
 		"test:run": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
 		"test:ui": "NODE_OPTIONS=--no-experimental-webstorage vitest --ui",
+		"test:browser": "NODE_OPTIONS=--no-experimental-webstorage vitest run --config vitest.browser.config.ts",
 		"coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest run --coverage"
 	},
 	"engines": {
@@ -34,9 +35,11 @@
 	"devDependencies": {
 		"@tailwindcss/vite": "^4.2.2",
 		"@vitejs/plugin-vue": "^6",
+		"@vitest/browser-playwright": "^5.1.1",
 		"@vue/test-utils": "^2.2.3",
 		"jsdom": "^31",
 		"msw": "^2.12.4",
+		"playwright": "^1.65.2",
 		"tailwindcss": "^4.2.2",
 		"typescript": "^6.0.3",
 		"vite": "^8.2.2",

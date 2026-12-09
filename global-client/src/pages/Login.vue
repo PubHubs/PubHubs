@@ -53,10 +53,13 @@
 							<div class="flex gap-200">
 								<!-- Anchor for the Yivi popup, so it is positioned relative to the login button instead of the whole button row -->
 								<div class="relative">
-									<!-- Yivi sizes itself to its content, which differs per state (QR, loading, error), so the box is pinned to a fixed size -->
+									<!-- Yivi sizes itself to its content, which differs per state (QR, app button, loading, error), so
+									the box and the widget in it share a minimum size and keep the same spot in every state. It is anchored
+									at the bottom, so a taller state (the QR code with a 'back' button on a phone) grows upwards, away from
+									the tail and the buttons. -->
 									<div
 										v-show="show"
-										class="absolute bottom-full left-0 mb-150 h-4000 w-3500"
+										class="absolute bottom-full left-0 mb-150 min-h-4000 w-3500"
 									>
 										<!-- Loading overlay - uses yivi-web-form class to match Yivi's styling -->
 										<div
@@ -71,7 +74,7 @@
 										<!-- Yivi injects content here - must be empty -->
 										<div
 											ref="yiviMountPoint"
-											class="yivi-mount relative inset-0 z-50"
+											class="yivi-mount relative z-50 min-h-4000"
 										/>
 									</div>
 									<!-- Popup tail, centered on the login button -->
@@ -309,9 +312,11 @@
 
 		qrObserver?.disconnect();
 		const observer = new MutationObserver(() => {
-			// Wait for actual QR code (canvas or svg) not just the text
-			const hasQrCode = yiviEl.querySelector('canvas, svg');
-			if (hasQrCode) {
+			// Step aside as soon as the widget has drawn its frame, which carries Yivi's own loading
+			// animation. Waiting for a QR code instead kept the overlay up behind the widget in every
+			// state without one - the 'Open Yivi app' button a phone gets first, or an error - where
+			// it showed as a second popup.
+			if (yiviEl.firstElementChild) {
 				qrLoading.value = false;
 				observer.disconnect();
 				if (qrObserver === observer) qrObserver = null;

@@ -553,10 +553,14 @@ mask test servers
 
 > Run the global and hub client tests (Vitest)
 
+The global client's layout tests run in a real WebKit (`test/browser`), which has to be installed
+once with `npx playwright install webkit`.
+
 ```sh
 set -e
 
 npm run test:run --workspace=global-client
+npm run test:browser --workspace=global-client
 npm run test:run --workspace=hub-client
 ```
 
