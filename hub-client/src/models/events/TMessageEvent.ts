@@ -1,14 +1,20 @@
-// Packages
-import { type EventType, type MsgType } from 'matrix-js-sdk';
 // Types from Matrix SDK
-import { type EncryptedFile, type FileInfo, type ImageInfo } from 'matrix-js-sdk/lib/@types/media';
+import {
+	type EncryptedFile,
+	type EventType,
+	type FileInfo,
+	type IEvent,
+	type IEventRelation,
+	type IMentions,
+	type ImageInfo,
+	type MsgType,
+} from '../matrix/TMatrix';
 
 // Logic
 import { type PubHubsMgType, type VideocallStateType } from '@hub-client/logic/core/events';
 
 // Models
 import { type SignedMessage } from '@hub-client/models/components/signedMessages';
-import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 import { type TVotingWidgetMessageEventContent } from '@hub-client/models/events/voting/TVotingMessageEvent';
 import { type WithRequired } from '@hub-client/models/utility/utility';
 
@@ -17,7 +23,7 @@ import { type WithRequired } from '@hub-client/models/utility/utility';
  *
  * @see https://spec.matrix.org/v1.8/client-server-api/#events-2
  */
-export interface TMessageEvent<C extends TMessageEventContent = TMessageEventContent> extends TBaseEvent {
+export interface TMessageEvent<C extends TMessageEventContent = TMessageEventContent> extends IEvent {
 	content: C;
 	type: EventType.RoomMessage;
 }
@@ -52,25 +58,14 @@ export interface TBaseMessageEventContent {
 		| PubHubsMgType.VotingWidgetAddVoteOption
 		| PubHubsMgType.HideMessage
 		| PubHubsMgType.VideoCall;
-	'm.relates_to'?: {
-		rel_type?: string;
-		event_id?: string;
-		'm.in_reply_to'?: {
-			event_id: string;
-		};
-	};
-}
-
-export interface TMentions {
-	room: boolean;
-	user_ids: string[];
+	'm.relates_to'?: IEventRelation;
 }
 
 export interface TTextMessageEventContent extends TBaseMessageEventContent {
 	msgtype: MsgType.Text;
 	format?: 'org.matrix.custom.html';
 	formatted_body?: string;
-	'm.mentions': TMentions;
+	'm.mentions': IMentions;
 }
 
 export interface TImageMessageEventContent extends TBaseMessageEventContent {

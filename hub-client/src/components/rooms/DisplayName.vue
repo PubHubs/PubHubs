@@ -10,7 +10,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type User as MatrixUser } from 'matrix-js-sdk';
 	import { computed } from 'vue';
 
 	// Composables
@@ -21,6 +20,7 @@
 
 	// Stores
 	import { useMatrixService } from '@hub-client/services/matrix.service';
+	import { type User as MatrixUser } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps({
 		userId: {

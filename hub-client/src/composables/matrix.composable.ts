@@ -1,9 +1,10 @@
 // Packages
-import { type MatrixClient } from 'matrix-js-sdk';
 import { computed } from 'vue';
 
 // Services
 import { type SyncProfile } from '@hub-client/logic/matrix.logic';
+
+import { type MatrixClient } from '@hub-client/models/matrix/TMatrix';
 
 import { initMatrixService } from '@hub-client/services/matrix.service';
 

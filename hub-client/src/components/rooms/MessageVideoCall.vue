@@ -13,7 +13,6 @@
 </template>
 
 <script setup lang="ts">
-	import { MatrixRTCSessionEvent } from 'matrix-js-sdk/lib/matrixrtc';
 	import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { useRouter } from 'vue-router';
@@ -28,6 +27,7 @@
 	import { useHubSettings } from '@hub-client/stores/hub-settings';
 	import { useRooms } from '@hub-client/stores/rooms';
 	import useVideoCall from '@hub-client/stores/videoCall';
+	import { MatrixRTCSessionEvent } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps<{
 		event: TMessageEvent<TVideoCallMessageEventContent>;

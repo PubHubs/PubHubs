@@ -370,7 +370,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type Room as MatrixRoom, MsgType } from 'matrix-js-sdk';
 	import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
@@ -420,6 +419,7 @@
 	import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 	import { useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { MsgType } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps<{
 		room: PHRoom;
@@ -647,7 +647,7 @@
 		fileHash.value = '';
 
 		const accessToken = pubhubs.Auth.getAccessToken();
-		const hash = accessToken ? await makeHash(accessToken, formUrlfromMxc(item.getContent().url, true), props.room as unknown as MatrixRoom) : '';
+		const hash = accessToken ? await makeHash(accessToken, formUrlfromMxc(item.getContent().url, true), props.room) : '';
 
 		// Dialog closed or another file picked meanwhile
 		if (signingFile.value?.id !== eventId) return;

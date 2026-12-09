@@ -1,12 +1,10 @@
-// Packages
-import { EventType, MsgType } from 'matrix-js-sdk';
-
 // Logic
+import { EventType, type IEvent, MsgType } from '../matrix/TMatrix';
+
 import { PubHubsMgType } from '@hub-client/logic/core/events';
 
 // Models
 import { Redaction, RelationType } from '@hub-client/models/constants';
-import type { TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 
 const visibleEventTypes: string[] = [EventType.RoomMessage];
 const invisibleMessageTypes: string[] = [MsgType.Notice];
@@ -27,18 +25,10 @@ const invisibleRelatesToTypes: string[] = [RelationType.Thread, RelationType.Rep
  * - hide-message moderation events (which mark another event as hidden)
  * - messages pruned because their sender's account was erased
  */
-export function isVisibleEvent(event: Partial<TBaseEvent>, currentUserId: string | null): boolean {
+export function isVisibleEvent(event: Partial<IEvent>, currentUserId: string | null): boolean {
 	if (event.type && !visibleEventTypes.includes(event.type)) return false;
 
-	// Loosely-typed view of event.content. The strict TBaseEvent.content is Record<string, unknown>,
-	// which prevents nested property access like content[RelatesTo].rel_type without casts everywhere.
-	const content = event.content as
-		| {
-				msgtype?: string;
-				whisper_to?: string;
-				[RelationType.RelatesTo]?: { rel_type?: string };
-		  }
-		| undefined;
+	const content = event.content;
 
 	if (content?.msgtype && invisibleMessageTypes.includes(content.msgtype)) return false;
 

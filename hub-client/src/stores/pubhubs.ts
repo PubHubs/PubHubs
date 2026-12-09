@@ -1,19 +1,4 @@
 // Packages
-import {
-	ContentHelpers,
-	EventTimeline,
-	EventType,
-	type ICreateRoomOpts,
-	type ISearchResults,
-	type ISendEventResponse,
-	MatrixError,
-	type Room as MatrixRoom,
-	type User as MatrixUser,
-	MsgType,
-} from 'matrix-js-sdk';
-import { Preset, Visibility } from 'matrix-js-sdk/lib/@types/partials';
-import { type RoomPowerLevelsEventContent } from 'matrix-js-sdk/lib/@types/state_events';
-import { type RoomMessageEventContent } from 'matrix-js-sdk/lib/types';
 import { defineStore } from 'pinia';
 import { watch } from 'vue';
 
@@ -38,11 +23,9 @@ import { getOtherRoomMembers } from '@hub-client/logic/utils/roomUtils';
 import { type AskDisclosureMessage, type YiviSigningSessionResult } from '@hub-client/models/components/signedMessages';
 import { Redaction, RelationType, SystemDefaults, imageTypes } from '@hub-client/models/constants';
 import { type FileInfo } from '@hub-client/models/events/FileInfo';
-import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 import { type TExpertVerificationMessageContent, type TExpertVerificationType } from '@hub-client/models/events/TExpertEvent';
 import {
 	type THideMessageContent,
-	type TMentions,
 	type TMessageEvent,
 	type TTextMessageEventContent,
 	type TVideoCallMessageEventContent,
@@ -58,6 +41,24 @@ import {
 	type TVotingWidgetVote,
 } from '@hub-client/models/events/voting/TVotingMessageEvent';
 import { type Poll, type Scheduler } from '@hub-client/models/events/voting/VotingTypes';
+import {
+	ContentHelpers,
+	EventTimeline,
+	EventType,
+	type ICreateRoomOpts,
+	type IEvent,
+	type IMentions,
+	type ISearchResults,
+	type ISendEventResponse,
+	MatrixError,
+	type Room as MatrixRoom,
+	type User as MatrixUser,
+	MsgType,
+	Preset,
+	type RoomMessageEventContent,
+	type RoomPowerLevelsEventContent,
+	Visibility,
+} from '@hub-client/models/matrix/TMatrix';
 import type PHRoom from '@hub-client/models/rooms/PHRoom';
 import { type RoomListRoom, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { type TSearchParameters } from '@hub-client/models/search/TSearch';
@@ -371,7 +372,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 
 			// 3. The server returns the original content, with the latest edit bundled. For if the sdk does not find anything.
 			const fetchedEvent = await useMatrixService().fetchRoomEvent(roomId, eventId);
-			const bundledEdit = fetchedEvent.unsigned?.['m.relations']?.[RelationType.Replace] as Partial<TBaseEvent> | undefined;
+			const bundledEdit = fetchedEvent.unsigned?.['m.relations']?.[RelationType.Replace] as Partial<IEvent> | undefined;
 			return withEdit(fetchedEvent, knownEdit ?? bundledEdit);
 		},
 
@@ -542,7 +543,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			await this.leaveRoom(room.roomId);
 		},
 
-		_createEmptyMentions(): TMentions {
+		_createEmptyMentions(): IMentions {
 			return {
 				room: false,
 				user_ids: [],
@@ -566,7 +567,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 					.map((users) => users.userId)
 					.filter((displayName): displayName is string => displayName !== undefined);
 
-				content['m.mentions']['user_ids'] = content['m.mentions']['user_ids'].concat(mentionedUsersName);
+				content['m.mentions'].user_ids = (content['m.mentions'].user_ids ?? []).concat(mentionedUsersName);
 			}
 		},
 
@@ -597,8 +598,11 @@ const usePubhubsStore = defineStore('pubhubs', {
 						// For backwards compatibility
 						inReplyTo.content['m.mentions']
 					) {
-						const newUsers = [...inReplyTo.content['m.mentions'].user_ids, inReplyTo.sender];
-						content['m.mentions'].user_ids.concat(newUsers);
+						const newUsers = [...(inReplyTo.content['m.mentions'].user_ids ?? []), inReplyTo.sender];
+						// A Set, since the reply may already mention them; replying to yourself should not mention you
+						const userIds = new Set([...(content['m.mentions'].user_ids ?? []), ...newUsers]);
+						userIds.delete(useUser().userId ?? '');
+						content['m.mentions'].user_ids = [...userIds];
 					}
 				}
 			}
@@ -652,7 +656,7 @@ const usePubhubsStore = defineStore('pubhubs', {
 			// console.error('getCapabilities: ', this.client.getCapabilities());
 			// console.error('does client support threads: ', this.client.supportsThreads());
 			// console.error('threadTimelineSets: ', room?.matrixRoom.threadsTimelineSets);
-			// console.error('Thread.hasServerSideSupport: ', Thread.hasServerSideSupport); // Thread from 'matrix-js-sdk'
+			// console.error('Thread.hasServerSideSupport: ', Thread.hasServerSideSupport);
 			// console.error('Thread.hasServerSideListSupport: ', Thread.hasServerSideListSupport);
 
 			const threadId = threadRoot?.event_id ?? null;
@@ -1324,8 +1328,9 @@ const usePubhubsStore = defineStore('pubhubs', {
 			return false; // unreachable but required by TypeScript
 		},
 
-		async resendEvent(event: TBaseEvent) {
+		async resendEvent(event: IEvent) {
 			const roomId = event.room_id;
+			if (!roomId) return;
 			const type = event.type;
 			const content = event.content;
 			try {

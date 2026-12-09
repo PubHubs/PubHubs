@@ -4,12 +4,12 @@ import { describe, expect, test } from 'vitest';
 import { PubHubsMgType } from '@hub-client/logic/core/events';
 
 import { Redaction, RelationType } from '@hub-client/models/constants';
-import { TBaseEvent } from '@hub-client/models/events/TBaseEvent';
+import { type IEvent } from '@hub-client/models/matrix/TMatrix';
 import { isVisibleEvent } from '@hub-client/models/events/isVisibleEvent';
 
 const userId = '@alice:example.com';
 
-function baseEvent(overrides: Partial<TBaseEvent> = {}): Partial<TBaseEvent> {
+function baseEvent(overrides: Partial<IEvent> = {}): Partial<IEvent> {
 	return {
 		type: EventType.RoomMessage,
 		content: { msgtype: MsgType.Text, body: 'hello' },
@@ -151,7 +151,7 @@ describe('isVisibleEvent', () => {
 			isVisibleEvent(
 				baseEvent({
 					content: {},
-					unsigned: { redacted_because: { redacts: '$event1', content: { reason: 'Deleted' } } as unknown as TBaseEvent },
+					unsigned: { redacted_because: { redacts: '$event1', content: { reason: 'Deleted' } } as unknown as IEvent },
 				}),
 				userId,
 			),

@@ -1,6 +1,4 @@
 // Packages
-import { EventType, User } from 'matrix-js-sdk';
-import { type MSC3575RoomData } from 'matrix-js-sdk/lib/sliding-sync';
 import { defineStore } from 'pinia';
 
 // Composables
@@ -19,6 +17,7 @@ import { createLogger } from '@hub-client/logic/logging/Logger';
 // Models
 import { MatrixType, OnboardingType } from '@hub-client/models/constants';
 import { Administrator } from '@hub-client/models/hubmanagement/models/admin';
+import { EventType, type MSC3575RoomData, User } from '@hub-client/models/matrix/TMatrix';
 import { UserRole } from '@hub-client/models/users/TUser';
 
 // Services

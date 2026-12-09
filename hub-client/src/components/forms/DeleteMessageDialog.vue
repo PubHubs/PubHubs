@@ -72,7 +72,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { MsgType } from 'matrix-js-sdk';
 	import { type PropType, computed, ref } from 'vue';
 
 	import Button from '@hub-client/components/elements/Button.vue';
@@ -93,6 +92,7 @@
 	import { type Room } from '@hub-client/stores/rooms';
 	import { useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { MsgType } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps({
 		event: {

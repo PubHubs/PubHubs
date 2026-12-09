@@ -1,7 +1,6 @@
 // Packages
-import { Visibility } from 'matrix-js-sdk';
-
 // Model
+import { Visibility } from '@hub-client/models/matrix/TMatrix';
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { type TEditRoom, type TEditRoomFormAttributes } from '@hub-client/models/rooms/TEditRoom';
 import { type SecuredRoomAttributes } from '@hub-client/models/rooms/TSecuredRoom';

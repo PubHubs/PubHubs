@@ -113,7 +113,6 @@
 
 <script setup lang="ts">
 	// Packages
-	import { EventType } from 'matrix-js-sdk';
 	import { computed, ref } from 'vue';
 
 	// Components
@@ -129,6 +128,7 @@
 	import { type PHEVENT } from '@hub-client/models/events/PHEvent';
 	import { type TMessageEvent } from '@hub-client/models/events/TMessageEvent';
 	import { type ForumCommentNode } from '@hub-client/models/forum/TForumComment';
+	import { EventType } from '@hub-client/models/matrix/TMatrix';
 	import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 	const props = defineProps<{

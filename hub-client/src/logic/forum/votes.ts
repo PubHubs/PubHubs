@@ -1,9 +1,7 @@
-// Packages
-import { EventType } from 'matrix-js-sdk';
-
 // Models
 import { RelationType } from '@hub-client/models/constants';
 import { type PHEVENT } from '@hub-client/models/events/PHEvent';
+import { EventType } from '@hub-client/models/matrix/TMatrix';
 import type PHRoom from '@hub-client/models/rooms/PHRoom';
 
 /**

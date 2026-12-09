@@ -1,7 +1,3 @@
-// Packages
-import { type ISendEventResponse } from 'matrix-js-sdk';
-import { type RoomPowerLevelsEventContent } from 'matrix-js-sdk/lib/@types/state_events';
-
 // Logic
 import { APIService } from '@hub-client/logic/core/apiService';
 import { createLogger } from '@hub-client/logic/logging/Logger';
@@ -13,6 +9,7 @@ import { type IUserManagement } from '@hub-client/models/hubmanagement/interface
 import { SharedAccessManagement } from '@hub-client/models/hubmanagement/models/sharedmanagement';
 import { type UserRoomPermission } from '@hub-client/models/hubmanagement/types/roomPerm';
 import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
+import { type ISendEventResponse, type RoomPowerLevelsEventContent } from '@hub-client/models/matrix/TMatrix';
 import { type TUserAccountList } from '@hub-client/models/users/TUser';
 import { type TUserJoinedRooms } from '@hub-client/models/users/TUser';
 

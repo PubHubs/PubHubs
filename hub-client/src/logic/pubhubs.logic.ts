@@ -1,7 +1,5 @@
-// Packages
-import { EventTimeline, EventType, type Room as MatrixRoom } from 'matrix-js-sdk';
-
 // Models
+import { EventTimeline, EventType, type Room as MatrixRoom } from '@hub-client/models/matrix/TMatrix';
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 
 const getRoomType = (matrixRoom: MatrixRoom): string => {

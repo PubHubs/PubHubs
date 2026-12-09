@@ -1,8 +1,7 @@
 // Packages
-import { MatrixError } from 'matrix-js-sdk';
-
 // Models
 import { type TExpertProfileContent } from '@hub-client/models/events/TExpertEvent';
+import { MatrixError } from '@hub-client/models/matrix/TMatrix';
 
 // Services
 import { useMatrixService } from '@hub-client/services/matrix.service';

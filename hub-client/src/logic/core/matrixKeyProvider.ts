@@ -1,7 +1,8 @@
 import { BaseKeyProvider, createKeyMaterialFromBuffer } from 'livekit-client';
-import { type MatrixRTCSession, MatrixRTCSessionEvent } from 'matrix-js-sdk/lib/matrixrtc/MatrixRTCSession';
 
 import { createLogger } from '@hub-client/logic/logging/Logger';
+
+import { type MatrixRTCSession, MatrixRTCSessionEvent } from '@hub-client/models/matrix/TMatrix';
 
 const logger = createLogger('matrixKeyProvider');
 

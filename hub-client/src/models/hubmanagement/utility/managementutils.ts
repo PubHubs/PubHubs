@@ -1,6 +1,3 @@
-// Packages
-import { EventType } from 'matrix-js-sdk';
-
 // Logic
 import { APIService } from '@hub-client/logic/core/apiService';
 import { findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
@@ -8,6 +5,7 @@ import { findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/po
 // Models
 import { type TRoomCreate, type TState } from '@hub-client/models/events/TStateEvent';
 import { type RoomMembers } from '@hub-client/models/hubmanagement/types/roomMembers';
+import { EventType } from '@hub-client/models/matrix/TMatrix';
 import { type TUserAccount } from '@hub-client/models/users/TUser';
 
 // Services

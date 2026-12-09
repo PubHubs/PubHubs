@@ -1,5 +1,4 @@
 // Packages
-import { EventType } from 'matrix-js-sdk';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
@@ -14,6 +13,7 @@ import { router } from '@hub-client/logic/core/router';
 // Models
 import { type Administrator } from '@hub-client/models/hubmanagement/models/admin';
 import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
+import { EventType } from '@hub-client/models/matrix/TMatrix';
 import { type TUserAccount, UserPowerLevel } from '@hub-client/models/users/TUser';
 
 // Stores

@@ -4,17 +4,17 @@
 		:key="index"
 	>
 		<span v-if="index > 0"> &bull; </span>
-		{{ member.name }}
+		{{ member.rawDisplayName }}
 	</span>
 </template>
 
 <script lang="ts" setup>
-	// Packages
-	import { type RoomMember } from 'matrix-js-sdk';
+	// Models
+	import { type TRoomMember } from '@hub-client/models/rooms/TRoomMember';
 
 	defineProps({
 		members: {
-			type: Array<RoomMember>,
+			type: Array<TRoomMember>,
 			required: true,
 		},
 	});

@@ -454,7 +454,6 @@
 
 <script setup lang="ts">
 	// Packages
-	import { MatrixEvent, MsgType } from 'matrix-js-sdk';
 	import { capitalize, computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
@@ -500,7 +499,6 @@
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
 	import { RelationType } from '@hub-client/models/constants';
 	import { PHEVENT } from '@hub-client/models/events/PHEvent';
-	import { type TBaseEvent } from '@hub-client/models/events/TBaseEvent';
 	import { type TMessageEvent, type TMessageEventContent, type TVideoCallMessageEventContent } from '@hub-client/models/events/TMessageEvent';
 	import { type TAnnouncementMessageEventContent, type TWhisperMessageEventContent } from '@hub-client/models/events/TMessageEvent';
 	import { type TFileMessageEventContent } from '@hub-client/models/events/TMessageEvent';
@@ -521,6 +519,7 @@
 	import { useRooms } from '@hub-client/stores/rooms';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { type IEvent, MatrixEvent, MsgType } from '@hub-client/models/matrix/TMatrix';
 
 	const props = withDefaults(
 		defineProps<{
@@ -528,6 +527,7 @@
 			activeReactionPanel?: string | null;
 			addWhisperSpacing?: boolean;
 			deleteMessageDialog?: boolean;
+			// When is the event a MatrixEvent, remove this type if we are sure it is always a TimeLineEvent.
 			event: PHEVENT | MatrixEvent | TMessageEvent<TMessageEventContent>; // different types can be passed, they are cast to usable types in the computed event
 			isFollowedByGrouped?: boolean;
 			isGrouped?: boolean;
@@ -787,7 +787,7 @@
 	}
 
 	function resend() {
-		pubhubs.resendEvent(event.value as TBaseEvent);
+		pubhubs.resendEvent(event.value as IEvent);
 	}
 
 	// Positions the panel based on whether the message event is near the bottom of the screen

@@ -26,7 +26,6 @@
 
 <script setup lang="ts">
 	// Packages
-	import { ConditionKind, type IPushRule, PushRuleActionName, PushRuleKind } from 'matrix-js-sdk';
 	import { computed, onMounted, ref, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import {
@@ -71,6 +70,7 @@
 	import { useRooms } from '@hub-client/stores/rooms';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { ConditionKind, type IPushRule, PushRuleActionName, PushRuleKind } from '@hub-client/models/matrix/TMatrix';
 
 	const logger = createLogger('App');
 

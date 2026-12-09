@@ -204,7 +204,6 @@
 
 <script setup lang="ts">
 	// Packages
-	import { KnownMembership } from 'matrix-js-sdk';
 	import { capitalize, computed, onMounted, ref, watch, watchEffect } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
@@ -254,6 +253,7 @@
 	import { useRooms } from '@hub-client/stores/rooms';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { KnownMembership } from '@hub-client/models/matrix/TMatrix';
 
 	// Passed by the router
 	const props = defineProps({

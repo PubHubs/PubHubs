@@ -33,7 +33,6 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type User as MatrixUser } from 'matrix-js-sdk';
 	import { computed, ref, watch } from 'vue';
 
 	// Components
@@ -42,6 +41,7 @@
 
 	// Models
 	import { type FilteredListEvent } from '@hub-client/models/components/FilteredListEvent';
+	import { type User as MatrixUser } from '@hub-client/models/matrix/TMatrix';
 
 	// Types
 	type Props = {

@@ -29,7 +29,7 @@ export {
 	SearchResult,
 	Thread,
 	ThreadEvent,
-	User as User,
+	User,
 	Visibility,
 	createClient,
 } from 'matrix-js-sdk';

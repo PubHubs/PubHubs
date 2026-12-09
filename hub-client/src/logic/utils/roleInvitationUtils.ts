@@ -1,12 +1,10 @@
-// Packages
-import { type IRoomEvent } from 'matrix-js-sdk';
-
 // Logic
 import { PubHubsMgType } from '@hub-client/logic/core/events';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
+import { type IRoomEvent } from '@hub-client/models/matrix/TMatrix';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
 // Services

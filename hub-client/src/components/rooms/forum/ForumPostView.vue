@@ -157,7 +157,6 @@
 
 <script setup lang="ts">
 	// Packages
-	import { EventType } from 'matrix-js-sdk';
 	import { capitalize, computed, nextTick, onUnmounted, ref, shallowReactive, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { useRouter } from 'vue-router';
@@ -201,6 +200,7 @@
 	import { useRooms } from '@hub-client/stores/rooms';
 	import { FeatureFlag, useSettings } from '@hub-client/stores/settings';
 	import { useUser } from '@hub-client/stores/user';
+	import { EventType } from '@hub-client/models/matrix/TMatrix';
 
 	const props = defineProps<{
 		room: PHRoom;

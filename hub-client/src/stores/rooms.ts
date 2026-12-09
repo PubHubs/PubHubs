@@ -1,6 +1,4 @@
 // Packages
-import { Direction, EventType, type IStateEvent, type Room as MatrixRoom, MsgType } from 'matrix-js-sdk';
-import { type MSC3575RoomData as SlidingSyncRoomData } from 'matrix-js-sdk/lib/sliding-sync';
 import { defineStore } from 'pinia';
 import { watch } from 'vue';
 
@@ -18,6 +16,15 @@ import { mergeStateEvents } from '@hub-client/logic/utils/roomUtils';
 
 // Models
 import { ScrollPosition } from '@hub-client/models/constants';
+import {
+	Direction,
+	EventType,
+	type IRoomEvent,
+	type IStateEvent,
+	type MSC3575RoomData,
+	type Room as MatrixRoom,
+	MsgType,
+} from '@hub-client/models/matrix/TMatrix';
 import PHRoom from '@hub-client/models/rooms/PHRoom';
 import {
 	DirectRooms,
@@ -43,30 +50,9 @@ import { useUser } from '@hub-client/stores/user';
 
 // Types
 type RoomMessages = {
-	chunk: Chunk[];
+	chunk: IRoomEvent[];
 	start: string;
-	end: string;
-};
-
-type Chunk = {
-	type: string;
-	room_id: string;
-	sender: string;
-	content: Content;
-	origin_server_ts: number;
-	unsigned: Unsigned;
-	event_id: string;
-	user_id: string;
-	age: number;
-};
-
-type Content = {
-	body: string;
-	msgtype: string;
-};
-
-type Unsigned = {
-	age: number;
+	end?: string;
 };
 
 const logger = createLogger('Rooms');
@@ -401,7 +387,7 @@ const useRooms = defineStore('rooms', {
 			this.unreadCountVersion++;
 		},
 
-		loadFromSlidingSync(roomId: string, roomData: SlidingSyncRoomData) {
+		loadFromSlidingSync(roomId: string, roomData: MSC3575RoomData) {
 			if (this.rooms[roomId]) {
 				this.rooms[roomId].loadFromSlidingSync(roomData);
 			}
@@ -411,7 +397,7 @@ const useRooms = defineStore('rooms', {
 		/**
 		 * Picks up "{user} joined the room with attributes {...}" notices and records them into `roomNotices`.
 		 */
-		processRoomNotices(roomId: string, timeline: SlidingSyncRoomData['timeline'] | undefined) {
+		processRoomNotices(roomId: string, timeline: MSC3575RoomData['timeline'] | undefined) {
 			if (!timeline || timeline.length === 0) return;
 			const candidates = timeline.filter(
 				(event) =>
