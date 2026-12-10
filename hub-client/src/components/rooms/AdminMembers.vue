@@ -40,13 +40,14 @@
 	import Icon from '@hub-client/components/elements/Icon.vue';
 	import InlineSpinner from '@hub-client/components/ui/InlineSpinner.vue';
 
-	// Logic
-	import { APIService } from '@hub-client/logic/core/apiService';
 	import { findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
 
 	// Models
 	import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
+
+	// Logic
+	import { APIService } from '@hub-client/services/api.service';
 
 	// Stores
 	import { useDialog } from '@hub-client/stores/dialog';

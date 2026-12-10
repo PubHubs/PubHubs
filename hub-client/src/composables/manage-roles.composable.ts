@@ -6,8 +6,6 @@ import { useRoute } from 'vue-router';
 import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
 import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 
-// Logic
-import { APIService } from '@hub-client/logic/core/apiService';
 import { router } from '@hub-client/logic/core/router';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { findPowerLevelsContent, powerLevelOf, stateEventPowerLevel } from '@hub-client/logic/utils/powerLevelUtils';
@@ -19,6 +17,8 @@ import { Direction, EventType, Filter, type RoomPowerLevelsEventContent } from '
 import { DirectRooms, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
+// Logic
+import { APIService } from '@hub-client/services/api.service';
 // Services
 import { useMatrixService } from '@hub-client/services/matrix.service';
 

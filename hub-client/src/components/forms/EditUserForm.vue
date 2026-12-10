@@ -101,14 +101,13 @@
 	import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
 	import { useUserRooms } from '@hub-client/composables/useUserRooms';
 
-	// Logic
-	import { APIService } from '@hub-client/logic/core/apiService';
-
 	// Models
 	import { type Administrator } from '@hub-client/models/hubmanagement/models/admin';
 	import { type UserRoomPermission } from '@hub-client/models/hubmanagement/types/roomPerm';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
+	// Logic
+	import { APIService } from '@hub-client/services/api.service';
 	import { useMatrixService } from '@hub-client/services/matrix.service';
 
 	// Stores

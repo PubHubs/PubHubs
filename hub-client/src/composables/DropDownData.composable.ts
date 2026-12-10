@@ -4,9 +4,6 @@ import { useI18n } from 'vue-i18n';
 // Composables
 import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
 
-// Logic
-import { APIService } from '@hub-client/logic/core/apiService';
-
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
 import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
@@ -16,6 +13,9 @@ import { type TPublicRoom } from '@hub-client/models/rooms/TPublicRoom';
 import { type TUser, type TUserAccount, UserPowerLevel } from '@hub-client/models/users/TUser';
 import { type FieldOption } from '@hub-client/models/validation/TFormOption';
 import { type Attribute } from '@hub-client/models/yivi/Tyivi';
+
+// Logic
+import { APIService } from '@hub-client/services/api.service';
 
 // Stores
 import { useRooms } from '@hub-client/stores/rooms';

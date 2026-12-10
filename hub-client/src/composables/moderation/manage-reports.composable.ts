@@ -1,9 +1,10 @@
 import { computed, ref } from 'vue';
 
-import { APIService } from '@hub-client/logic/core/apiService';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 
 import { type TEventReport } from '@hub-client/models/events/TEventReport';
+
+import { APIService } from '@hub-client/services/api.service';
 
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';
 import { useUser } from '@hub-client/stores/user';

@@ -1,5 +1,4 @@
 // Logic
-import { APIService } from '@hub-client/logic/core/apiService';
 import { createLogger } from '@hub-client/logic/logging/Logger';
 
 // Models
@@ -12,6 +11,8 @@ import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/manage
 import { type ISendEventResponse, type RoomPowerLevelsEventContent } from '@hub-client/models/matrix/TMatrix';
 import { type TUserAccountList } from '@hub-client/models/users/TUser';
 import { type TUserJoinedRooms } from '@hub-client/models/users/TUser';
+
+import { APIService } from '@hub-client/services/api.service';
 
 // Stores
 import { usePubhubsStore } from '@hub-client/stores/pubhubs';

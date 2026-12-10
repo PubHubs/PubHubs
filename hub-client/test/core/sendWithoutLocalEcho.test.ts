@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // Logic
 import { api_matrix } from '@hub-client/logic/core/api';
-import { APIService } from '@hub-client/logic/core/apiService';
 import { PubHubsMgType } from '@hub-client/logic/core/events';
 
 // Models
 import { Poll, Scheduler } from '@hub-client/models/events/voting/VotingTypes';
 
+import { APIService } from '@hub-client/services/api.service';
 // Services
 import { initMatrixService } from '@hub-client/services/matrix.service';
 

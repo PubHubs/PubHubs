@@ -1,5 +1,4 @@
 // Logic
-import { APIService } from '@hub-client/logic/core/apiService';
 import { findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
 
 // Models
@@ -8,6 +7,7 @@ import { type RoomMembers } from '@hub-client/models/hubmanagement/types/roomMem
 import { EventType } from '@hub-client/models/matrix/TMatrix';
 import { type TUserAccount } from '@hub-client/models/users/TUser';
 
+import { APIService } from '@hub-client/services/api.service';
 // Services
 import { useMatrixService } from '@hub-client/services/matrix.service';
 

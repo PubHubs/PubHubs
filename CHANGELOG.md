@@ -27,6 +27,7 @@ _Sort as in this example list
 - [IMPROVED] The app now says when a hub is too old for it, instead of opening a hub that only half works.
 - [INTERNAL] MatrixRoom and MatrixEvent in Room.ts and PHEVENT.ts are made private and only accessed via these classes.
 - [INTERNAL] Move matrix-js-sdk imports to a single matrix import file.
+- [INTERNAL] Move ApiService to service folder.
 
 ## 09 December 2026 - v3.6.2
 

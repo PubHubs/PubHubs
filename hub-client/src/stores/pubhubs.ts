@@ -7,7 +7,6 @@ import { useMatrix } from '@hub-client/composables/matrix.composable';
 
 // Logic
 import { api_matrix, api_synapse } from '@hub-client/logic/core/api';
-import { APIService } from '@hub-client/logic/core/apiService';
 import { Authentication } from '@hub-client/logic/core/authentication';
 import { PubHubsMgType, type VideocallStateType } from '@hub-client/logic/core/events';
 import { removeHtml } from '@hub-client/logic/core/htmlText';
@@ -63,6 +62,7 @@ import type PHRoom from '@hub-client/models/rooms/PHRoom';
 import { type RoomListRoom, RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { type TSearchParameters } from '@hub-client/models/search/TSearch';
 
+import { APIService } from '@hub-client/services/api.service';
 // Services
 import { hasMatrixService, useMatrixService } from '@hub-client/services/matrix.service';
 

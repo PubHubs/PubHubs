@@ -14,9 +14,6 @@ import { en } from '@hub-client/locales/en';
 // Locales
 import { nl } from '@hub-client/locales/nl';
 
-// Logic
-import { APIService } from '@hub-client/logic/core/apiService';
-
 // Models
 import { type TVotingWidgetMessageEventContent } from '@hub-client/models/events/voting/TVotingMessageEvent';
 import {
@@ -29,6 +26,8 @@ import {
 	VotingWidgetType,
 } from '@hub-client/models/events/voting/VotingTypes';
 
+// Logic
+import { APIService } from '@hub-client/services/api.service';
 // Services
 import { initMatrixService } from '@hub-client/services/matrix.service';
 

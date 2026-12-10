@@ -4,12 +4,12 @@ import { type Ref, computed, ref, watch } from 'vue';
 // Composables
 import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
 
-// Logic
-import { APIService } from '@hub-client/logic/core/apiService';
-
 // Models
 import { DirectRooms, type RoomListRoom, type RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { type TUserJoinedRooms, UserPowerLevel } from '@hub-client/models/users/TUser';
+
+// Logic
+import { APIService } from '@hub-client/services/api.service';
 
 // Stores
 import { useRooms } from '@hub-client/stores/rooms';
