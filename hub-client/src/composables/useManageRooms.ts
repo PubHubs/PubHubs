@@ -7,8 +7,6 @@ import { onBeforeRouteLeave, useRoute } from 'vue-router';
 import { useRoles } from '@hub-client/composables/roles.composable';
 import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 
-// Logic
-import { APIService } from '@hub-client/logic/core/apiService';
 import { router } from '@hub-client/logic/core/router';
 import { getRoomMembers } from '@hub-client/logic/utils/roomUtils';
 
@@ -16,6 +14,9 @@ import { getRoomMembers } from '@hub-client/logic/utils/roomUtils';
 import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
 import { DirectRooms, type RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
+
+// Logic
+import { APIService } from '@hub-client/services/api.service';
 
 // Stores
 import { useDialog } from '@hub-client/stores/dialog';
