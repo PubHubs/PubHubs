@@ -25,24 +25,11 @@
 // deliberately not part of `npm run check`: advisories are published all the time, and a new one
 // should show up as that job going red, not as an unrelated local check run suddenly failing.
 // Temporary exceptions so the stable pipeline can pass; fix these with a dependency update on main.
-const TEMPORARY = '2027-01-15';
-const TAR =
-	'Temporary, to unblock the stable pipeline. tar is pulled in only by @capacitor/cli (dev tooling), which unpacks archives from its own toolchain, not untrusted input. Fix by updating @capacitor/cli or overriding tar to ^8.0.2.';
-const INTLIFY = 'Temporary, to unblock the stable pipeline. Ships via vue-i18n; fix by updating vue-i18n so @intlify/core-base >= 11.4.22.';
-const GLOB =
-	'Temporary, to unblock the stable pipeline. Dev tooling only (@capacitor/cli > rimraf, @vue/test-utils > js-beautify): the patterns come from our own config, not user input.';
-const MINIMATCH =
-	'Temporary, to unblock the stable pipeline. Dev tooling only (eslint, prettier plugins, build tooling): the patterns come from our own config, not user input.';
 
 export default {
 	// npm severities, weakest first: low < moderate < high < critical.  Anything at this level or
 	// above fails the check, so `low` means every advisory needs either a fix or an entry below.
 	failOn: 'low',
 
-	ignore: [
-		{
-			id: 'GHSA-848j-6mx2-7j84',
-			reason: "No fixed version exists: 6.6.1 is the latest elliptic release, and the only upgrade npm can suggest is a major downgrade of vite-plugin-node-polyfills. We do not use elliptic ourselves; it arrives through that plugin's crypto-browserify shim, and the advisory is about the strictness of its ECDSA verification.",
-		},
-	],
+	ignore: [],
 };

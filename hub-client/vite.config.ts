@@ -3,7 +3,6 @@ import Vue from '@vitejs/plugin-vue';
 import { execSync } from 'node:child_process';
 import { URL, fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
-import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { defineConfig } from 'vitest/config';
 
 // The version shown in the about dialog and written to dist/version.txt.  CI sets PH_VERSION to the
@@ -42,7 +41,7 @@ export default defineConfig({
 	server: {
 		strictPort: true,
 	},
-	plugins: [nodePolyfills({ exclude: ['crypto'] }), tailwindcss(), Vue(), emitVersionFile],
+	plugins: [tailwindcss(), Vue(), emitVersionFile],
 	test: {
 		root: './',
 		globals: true,

@@ -1,6 +1,3 @@
-// Packages
-import { Buffer } from 'node:buffer';
-
 // Logic
 import { isNetworkError } from '@hub-client/logic/core/networkError';
 import { delay } from '@hub-client/logic/utils/common';
@@ -70,6 +67,15 @@ export function base64fromBase64Url(base64Url: string) {
 	return base64;
 }
 
+// atob/btoa instead of Buffer, so the bundle needs no Node polyfills.
+export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
+	return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+	return btoa(String.fromCharCode(...bytes));
+}
+
 /**
  * Generate the options for a POST request to one of the API endpoints.
  *
@@ -117,7 +123,7 @@ export function decodeJWT(jwt: string): unknown {
 		const base64Url = jwt.split('.')[1];
 		const base64 = base64fromBase64Url(base64Url);
 		// Decode the base64 encoded string to a buffer (bytes) and parse this buffer as JSON
-		const jsonPayload = Buffer.from(base64, 'base64').toString();
+		const jsonPayload = new TextDecoder().decode(base64ToBytes(base64));
 		return JSON.parse(jsonPayload) as unknown;
 	} catch {
 		throw new Error('Invalid JWT');

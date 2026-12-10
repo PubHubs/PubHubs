@@ -185,7 +185,7 @@ export const handlers = [
 					},
 					phonenumber: {
 						latest_key: ['someKey5', '5'],
-						old_key: 'somePhoneKey' + requestBody.phonenumber.timestamp,
+						old_key: 'someTelKey' + requestBody.phonenumber.timestamp,
 					},
 				},
 			},

@@ -1,8 +1,6 @@
-// Packages
-import { Buffer } from 'node:buffer';
-
+// Logic
 import { phc_api } from '@global-client/logic/core/api';
-import { buffersAreEqual, handleErrorCodes, handleErrors, requestOptions } from '@global-client/logic/utils/mssUtils';
+import { base64ToBytes, buffersAreEqual, handleErrorCodes, handleErrors, requestOptions } from '@global-client/logic/utils/mssUtils';
 
 import { type Api } from '@hub-client/logic/core/apiCore';
 // Logic
@@ -366,7 +364,7 @@ export default class PHCServer {
 	 * @returns The plaintext of the decrypted data.
 	 */
 	async decryptData(ciphertext: Uint8Array, key: string) {
-		const encodingStrategies = [() => new Uint8Array(Buffer.from(key, 'base64')), () => new TextEncoder().encode(key)];
+		const encodingStrategies = [() => base64ToBytes(key), () => new TextEncoder().encode(key)];
 		for (let i = 0; i < encodingStrategies.length; i++) {
 			try {
 				const encodedKey = encodingStrategies[i]();
@@ -719,7 +717,7 @@ export default class PHCServer {
 		// this._getUserSecret will only return undefined in case where the user gets logged out because they were messing with their local storage.
 		// In practice, this means that this._getUserSecret will never return undefined, since the user will have been redirected to the login page in that case.
 		assert.isDefined(userSecret, 'Could not retrieve the userSecret from localstorage.');
-		const encodedUserSecret = new Uint8Array(Buffer.from(userSecret, 'base64'));
+		const encodedUserSecret = base64ToBytes(userSecret);
 		const encryptedData = await this.encryptData(encodedData, encodedUserSecret);
 		await this.storeObject(handle, encryptedData, overwriteHash);
 	}
@@ -741,7 +739,7 @@ export default class PHCServer {
 		const userSecret = await this.getUserSecretInfo();
 		assert.isDefined(userSecret, 'Could not retrieve the userSecret from localstorage.');
 		const encodedData = new TextEncoder().encode(JSON.stringify(data));
-		const object = await this.encryptData(encodedData, new Uint8Array(Buffer.from(userSecret, 'base64')));
+		const object = await this.encryptData(encodedData, base64ToBytes(userSecret));
 
 		const maxAttempts = 3;
 		let tokenRefreshed = false;

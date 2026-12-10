@@ -3,7 +3,6 @@ import Vue from '@vitejs/plugin-vue';
 import { execSync } from 'node:child_process';
 import { URL, fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
-import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { VitePWA } from 'vite-plugin-pwa';
 import { configDefaults, defineConfig } from 'vitest/config';
 
@@ -47,7 +46,6 @@ export default defineConfig({
 		},
 	},
 	plugins: [
-		nodePolyfills(),
 		tailwindcss(),
 		VitePWA({
 			registerType: 'autoUpdate',

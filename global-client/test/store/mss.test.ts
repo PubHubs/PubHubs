@@ -161,8 +161,8 @@ describe('Multi-server setup', () => {
 					old_key: beforeResp.userSecret.object.data.emailAttrId ? 'someKey' + beforeResp.userSecret.object.data.emailAttrId[emailKey].ts : null,
 				},
 				phonenumber: {
-					latest_key: ['somePhoneKey1', '1'],
-					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'somePhoneKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
+					latest_key: ['someTelKey1', '1'],
+					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'someTelKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
 				},
 			};
 
@@ -208,8 +208,8 @@ describe('Multi-server setup', () => {
 					old_key: beforeResp.userSecret.object.data.emailAttrId ? 'someKey' + beforeResp.userSecret.object.data.emailAttrId[emailKey].ts : null,
 				},
 				phonenumber: {
-					latest_key: ['somePhoneKey2', '2'],
-					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'somePhoneKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
+					latest_key: ['someTelKey2', '2'],
+					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'someTelKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
 				},
 			};
 
@@ -259,8 +259,8 @@ describe('Multi-server setup', () => {
 					old_key: beforeResp.userSecret.object.data.emailAttrId ? 'someKey' + beforeResp.userSecret.object.data.emailAttrId[emailKey].ts : null,
 				},
 				phonenumber: {
-					latest_key: ['somePhoneKey3', '3'],
-					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'somePhoneKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
+					latest_key: ['someTelKey3', '3'],
+					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'someTelKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
 				},
 			};
 
@@ -328,8 +328,8 @@ describe('Multi-server setup', () => {
 					old_key: beforeResp.userSecret.object.data.emailAttrId ? 'someKey' + beforeResp.userSecret.object.data.emailAttrId[emailKey].ts : null,
 				},
 				phonenumber: {
-					latest_key: ['somePhoneKey4', '4'],
-					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'somePhoneKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
+					latest_key: ['someTelKey4', '4'],
+					old_key: beforeResp.userSecret.object.data.phoneAttrId ? 'someTelKey' + beforeResp.userSecret.object.data.phoneAttrId[phoneKey].ts : null,
 				},
 			};
 

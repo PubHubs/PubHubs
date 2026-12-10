@@ -238,11 +238,7 @@
 							@cancel="cancel()"
 							@caret-pos="setCaretPos"
 							@focus="messageInput.state.showMention = true"
-							@blur="
-								setTimeout(() => {
-									messageInput.state.showMention = false;
-								}, 150)
-							"
+							@blur="hideMentionAfterBlur"
 							@paste="handlePaste"
 							@navigation="handleMentionNavigation"
 						/>
@@ -306,7 +302,6 @@
 <script setup lang="ts">
 	// Packages
 	import { useDebounceFn } from '@vueuse/core';
-	import { setTimeout } from 'node:timers';
 	import { type PropType, computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { useRoute, useRouter } from 'vue-router';
@@ -981,6 +976,13 @@
 
 	function setCaretPos(pos: { top: number; left: number }) {
 		caretPos.value = pos;
+	}
+
+	// Delayed so a click on a mention suggestion lands before the list closes.
+	function hideMentionAfterBlur() {
+		setTimeout(() => {
+			messageInput.state.showMention = false;
+		}, 150);
 	}
 
 	function cancelEdit() {

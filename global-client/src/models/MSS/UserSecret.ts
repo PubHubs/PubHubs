@@ -78,11 +78,8 @@
  * objects. It is dropped from local storage on logout; if it is gone while the user is still logged
  * in, they must have edited their own local storage and are logged out.
  */
-// Packages
-import { Buffer } from 'node:buffer';
-
 // Logic
-import { base64fromBase64Url, buffersAreEqual } from '@global-client/logic/utils/mssUtils';
+import { base64ToBytes, base64fromBase64Url, buffersAreEqual, bytesToBase64 } from '@global-client/logic/utils/mssUtils';
 
 import { createLogger } from '@hub-client/logic/logging/Logger';
 import { assert } from '@hub-client/logic/utils/assert';
@@ -381,7 +378,7 @@ export default class UserSecretManager {
 	}
 
 	private async _decryptUserSecret(oldAttrKey: string, userSecretObject: { ts: string; encUserSecret: string }) {
-		const encUserSecret = new Uint8Array(Buffer.from(userSecretObject.encUserSecret, 'base64'));
+		const encUserSecret = base64ToBytes(userSecretObject.encUserSecret);
 		const userSecret = await this._objectStore.decryptData(encUserSecret, oldAttrKey);
 		return userSecret;
 	}
@@ -447,7 +444,7 @@ export default class UserSecretManager {
 		}
 
 		// Encode the userSecret as a base64 string
-		this._userSecret = Buffer.from(computedUserSecretObject.userSecret).toString('base64');
+		this._userSecret = bytesToBase64(computedUserSecretObject.userSecret);
 		localStorage.setItem('UserSecret', this._userSecret);
 	}
 
@@ -510,7 +507,7 @@ export default class UserSecretManager {
 			if (!sessionSecret) {
 				throw new Error('The user secret of this session is gone, so it cannot be stored for another attribute.');
 			}
-			userSecret = new Uint8Array(Buffer.from(sessionSecret, 'base64'));
+			userSecret = base64ToBytes(sessionSecret);
 		} else if (userSecretObject === null) {
 			// If this is the first time the user secret object is set, a random 256 bits (32 bytes) user secret needs to be generated.
 			userSecret = globalThis.crypto.getRandomValues(new Uint8Array(32));
@@ -522,12 +519,12 @@ export default class UserSecretManager {
 		for (const [handle, attr] of Object.entries(identifyingAttrs)) {
 			const keyResp = attrKeyResp[handle];
 			// Encrypt the userSecret with the new attribute key and compose the new userSecret object
-			const encodedKey = new Uint8Array(Buffer.from(base64fromBase64Url(keyResp.latest_key[0]), 'base64'));
+			const encodedKey = base64ToBytes(base64fromBase64Url(keyResp.latest_key[0]));
 			const cipherText = await this._objectStore.encryptData(userSecret, encodedKey);
 			// Use local OR assignment operator (||=) to make sure that newUserSecretObject is initialized before assigning the nested property
 			(newUserSecretData[attr.id] ||= {})[await TPHC.attrValueKey(attr.id, attr.value)] = {
 				ts: keyResp.latest_key[1],
-				encUserSecret: Buffer.from(cipherText).toString('base64'),
+				encUserSecret: bytesToBase64(cipherText),
 			};
 		}
 		const newUserSecretObject: TPHC.UserSecretObject = {
