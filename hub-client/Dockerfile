@@ -15,6 +15,12 @@ COPY hub-client/ ./hub-client/
 ARG PH_VERSION
 RUN PH_VERSION=$PH_VERSION npm run build --workspace=hub-client
 
+# Compressed once here and served by gzip_static (see nginx.conf); the wasm alone goes from 7.8 to 2.1 MB.
+# Only the content-hashed bundles: client-config.js is rewritten at container start, and a stale .gz would win over it.
+RUN cd hub-client/dist \
+	&& find assets -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.wasm' \) -exec gzip -9 -k {} + \
+	&& gzip -9 -k index.*.js miniclient.*.js
+
 FROM nginx:alpine-slim
 
 # So `docker image inspect` reports the version without having to run the image.  Inside a running
