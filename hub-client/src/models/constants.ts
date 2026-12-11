@@ -153,6 +153,12 @@ const fileTypes = [
 
 const allTypes = [...imageTypes, ...mediaTypes, ...fileTypes];
 
+/**
+ * Least time between two notifications for ordinary messages of one hub, so a busy room does not
+ * keep buzzing. Mentions and private messages always notify.
+ */
+const MESSAGE_NOTIFICATION_INTERVAL_MS = 60_000;
+
 // interfaces
 interface RelatedEventsOptions {
 	eventType?: string;
@@ -180,4 +186,5 @@ export {
 	RelatedEventsOptions,
 	QueryParameterKey,
 	notice,
+	MESSAGE_NOTIFICATION_INTERVAL_MS,
 };

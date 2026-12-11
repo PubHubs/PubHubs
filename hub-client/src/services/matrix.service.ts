@@ -4,7 +4,8 @@ import { createLogger } from '@hub-client/logic/logging/Logger';
 import { MainRoomSubscription, RoomLists, SyncProfile, makeMainRoomSubscriptionName, roomListsForProfile } from '@hub-client/logic/matrix.logic.js';
 
 // Models
-import { MatrixType, SlidingSyncOptions, SystemDefaults } from '@hub-client/models/constants';
+import { MESSAGE_NOTIFICATION_INTERVAL_MS, MatrixType, RelationType, SlidingSyncOptions, SystemDefaults } from '@hub-client/models/constants';
+import { isVisibleEvent } from '@hub-client/models/events/isVisibleEvent';
 import {
 	ClientPrefix,
 	Direction,
@@ -13,6 +14,7 @@ import {
 	type Filter,
 	HttpApiEvent,
 	type ICreateRoomOpts,
+	type IMentions,
 	type IPushRule,
 	type ISearchResults,
 	type ISendEventResponse,
@@ -36,11 +38,11 @@ import {
 	type StateEvents,
 	type TimelineEvents,
 } from '@hub-client/models/matrix/TMatrix';
-import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
+import { RoomType, showsUnreadState } from '@hub-client/models/rooms/TBaseRoom';
 import { DirectRooms } from '@hub-client/models/rooms/TBaseRoom';
 
 // Stores
-import { Message, MessageType, useMessageBox } from '@hub-client/stores/messagebox';
+import { Message, MessageType, type UnreadMessagesContent, useMessageBox } from '@hub-client/stores/messagebox';
 import { useRooms } from '@hub-client/stores/rooms';
 import { useUser } from '@hub-client/stores/user';
 
@@ -61,6 +63,8 @@ class MatrixService {
 	private initialRoomLoading: boolean = true; // Are we fetching the first roomlist with only memberdata? (vs the main roomlist with all data)
 	private isReauthenticating: boolean = false; // Prevents multiple re-authentication attempts
 	private roomListKeys = roomListsForProfile(SyncProfile.Full); // which pair of lists this sync runs through
+	private syncStartedAt: number = 0; // events from before this were not new to the user when the sync started
+	private lastNotifiedAt: number = 0;
 
 	/**
 	 * Construct a MatrixService instance.
@@ -106,6 +110,9 @@ class MatrixService {
 		// Trigger Vue reactivity for unread badges when timeline events arrive or receipts change.
 		this.client.on(RoomEvent.Timeline, this.roomUnreadNotifications);
 		this.client.on(RoomEvent.Receipt, this.roomUnreadNotifications);
+
+		this.syncStartedAt = Date.now();
+		this.client.on(RoomEvent.Timeline, this.notifyNewMessage);
 
 		// Handle session logout (401 with M_UNKNOWN_TOKEN) - trigger re-authentication
 		this.client.on(HttpApiEvent.SessionLoggedOut, this.handleSessionLoggedOut);
@@ -384,6 +391,43 @@ class MatrixService {
 		if (event.getType() === EventType.Receipt && !this.receiptIncludesCurrentUser(event)) return;
 		this.roomsStore?.notifyUnreadCountChanged(roomId);
 	};
+
+	/**
+	 * Ask the global client for a notification when someone else posts a new message.
+	 */
+	private notifyNewMessage = (event: MatrixEvent, room: MatrixRoom | undefined, toStartOfTimeline: boolean | undefined) => {
+		if (toStartOfTimeline || !room || event.getTs() < this.syncStartedAt) return;
+		const me = this.client.getUserId();
+		if (!me || event.getSender() === me) return;
+
+		const roomType = room.getType();
+		const mentioned = this.mentionsUser(event, me);
+		if (!mentioned && (!isVisibleEvent(event.event, me) || !showsUnreadState(roomType))) return;
+
+		let content: UnreadMessagesContent;
+		if (DirectRooms.includes(roomType as RoomType)) {
+			// No room name: that of a private room is not meant for display.
+			content = { kind: 'private', roomId: room.roomId };
+		} else if (mentioned) {
+			content = { kind: 'mention', roomId: room.roomId, roomName: room.name };
+		} else {
+			if (Date.now() - this.lastNotifiedAt < MESSAGE_NOTIFICATION_INTERVAL_MS) return;
+			content = { kind: 'message', roomId: room.roomId, roomName: room.name };
+		}
+
+		this.lastNotifiedAt = Date.now();
+		useMessageBox().sendMessage(new Message(MessageType.UnreadMessages, content));
+	};
+
+	/**
+	 * Whether a message mentions the user. Edits are left out: they repeat the mentions of the
+	 * message they change.
+	 */
+	private mentionsUser(event: MatrixEvent, userId: string): boolean {
+		if (event.getType() !== EventType.RoomMessage || event.getRelation()?.rel_type === RelationType.Replace) return false;
+		const mentions = event.getContent()['m.mentions'] as IMentions | undefined;
+		return !!mentions?.user_ids?.includes(userId);
+	}
 
 	private receiptIncludesCurrentUser(event: MatrixEvent): boolean {
 		const me = this.client.getUserId();

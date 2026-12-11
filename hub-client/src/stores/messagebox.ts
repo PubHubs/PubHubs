@@ -84,6 +84,15 @@ type HandshakeOptions = {
 };
 
 /**
+ * Content of UnreadMessages: what the notification is about.
+ */
+type UnreadMessagesContent = {
+	kind: 'message' | 'mention' | 'private';
+	roomId: string;
+	roomName?: string;
+};
+
+/**
  * The id of the iframe used to embed the hub's client.
  */
 const iframeHubId = 'hub-frame-id';
@@ -111,7 +120,7 @@ enum MessageType {
 	DialogHideModal = modalPrefix + '-hide', // Hide modal over bar
 
 	Sync = 'sync', // CHILD asks for syncing settings etc.
-	UnreadMessages = 'unreadmessages', // Fired (without payload) on read→unread transition so the parent can show a desktop notification
+	UnreadMessages = 'unreadmessages', // Hub → global: a new message to show a notification for, see UnreadMessagesContent
 	SendHubInformation = 'sendhubinformation', // Let child ask to send the hubinformation
 	HubInformation = 'hubinformation', // Sync hub information (name) with hub client.
 	Settings = 'settings', // Sync settings
@@ -575,4 +584,14 @@ const useMessageBox = defineStore('messagebox', {
 	},
 });
 
-export { iframeHubId, miniClientId, Message, MessageBoxType, MessageType, NATIVE_SHELL_ORIGINS, useMessageBox, type HandshakeOptions };
+export {
+	iframeHubId,
+	miniClientId,
+	Message,
+	MessageBoxType,
+	MessageType,
+	NATIVE_SHELL_ORIGINS,
+	useMessageBox,
+	type HandshakeOptions,
+	type UnreadMessagesContent,
+};

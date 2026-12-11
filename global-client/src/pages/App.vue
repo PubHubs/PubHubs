@@ -155,6 +155,12 @@
 			}
 		});
 
+		// A click on a notification asks the service worker to show its hub (see sw.ts)
+		navigator.serviceWorker?.addEventListener('message', (event) => {
+			const { openHub, roomId } = event.data ?? {};
+			if (typeof openHub === 'string') router.push({ name: 'hub', params: { name: openHub, roomId: typeof roomId === 'string' ? roomId : undefined } });
+		});
+
 		// Watch for saved state changes and save to backend
 		watch(
 			computedGlobalSettings,

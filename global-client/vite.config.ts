@@ -49,7 +49,14 @@ export default defineConfig({
 		tailwindcss(),
 		VitePWA({
 			registerType: 'autoUpdate',
-			selfDestroying: true,
+			// Our own worker (src/sw.ts), only for notifications. No precache manifest is injected:
+			// the worker caches nothing.
+			strategies: 'injectManifest',
+			srcDir: 'src',
+			filename: 'sw.ts',
+			injectManifest: {
+				injectionPoint: undefined,
+			},
 			manifest: {
 				name: 'PubHubs',
 				short_name: 'PubHubs',
@@ -108,9 +115,6 @@ export default defineConfig({
 				start_url: '/',
 				scope: '/',
 				display: 'standalone',
-			},
-			workbox: {
-				maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // 6MB
 			},
 		}),
 		Vue(),
