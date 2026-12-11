@@ -1,6 +1,6 @@
 // Logic
 import { phc_api } from '@global-client/logic/core/api';
-import { base64ToBytes, buffersAreEqual, handleErrorCodes, handleErrors, requestOptions } from '@global-client/logic/utils/mssUtils';
+import { base64ToBytes, base64fromBase64Url, buffersAreEqual, handleErrorCodes, handleErrors, requestOptions } from '@global-client/logic/utils/mssUtils';
 
 import { type Api } from '@hub-client/logic/core/apiCore';
 // Logic
@@ -364,7 +364,8 @@ export default class PHCServer {
 	 * @returns The plaintext of the decrypted data.
 	 */
 	async decryptData(ciphertext: Uint8Array, key: string) {
-		const encodingStrategies = [() => base64ToBytes(key), () => new TextEncoder().encode(key)];
+		// Attribute keys arrive as unpadded base64url, which atob rejects.
+		const encodingStrategies = [() => base64ToBytes(base64fromBase64Url(key)), () => new TextEncoder().encode(key)];
 		for (let i = 0; i < encodingStrategies.length; i++) {
 			try {
 				const encodedKey = encodingStrategies[i]();
