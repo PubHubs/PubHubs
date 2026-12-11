@@ -13,6 +13,7 @@ _Sort as in this example list
 
 ## Not merged yet
 
+- [IMPROVED] Hubs load faster the first time: the hub client image serves its scripts and WebAssembly gzip-compressed (about 4x smaller)
 - [BUG] Fixed cut-off Yivi QR-code on iOS Safari that prevents registration
 - [BUG] Fixed that a user had to disclose yivi credentials for a room they had already joined if they entered via the discover-room page
 - [NEW] Added a room edit sidebar for stewards in a room.
