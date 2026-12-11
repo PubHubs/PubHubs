@@ -29,7 +29,7 @@ import { useLocalStores } from '@global-client/stores/localStores';
 import { useToggleMenu } from '@global-client/stores/toggleGlobalMenu';
 
 import { useContextMenuStore } from '@hub-client/stores/contextMenu.store';
-import { Message, MessageType, iframeHubId, miniClientId, useMessageBox } from '@hub-client/stores/messagebox';
+import { Message, MessageType, type UnreadMessagesContent, iframeHubId, miniClientId, useMessageBox } from '@hub-client/stores/messagebox';
 import { useSettings } from '@hub-client/stores/settings';
 
 // Other
@@ -150,8 +150,8 @@ const useHubs = defineStore('hubs', {
 			if (!(await messagebox.startCommunication(hubClientOrigin(this.hubs[hubId]), frameId, hubHandshakeOptions(this.hubs[hubId])))) return;
 
 			// Hub client signals when it transitions to having unread messages
-			messagebox.addCallback(frameId, MessageType.UnreadMessages, () => {
-				sendNotification(this.hubs[hubId].hubName);
+			messagebox.addCallback(frameId, MessageType.UnreadMessages, (message: Message) => {
+				sendNotification(this.hubs[hubId].hubName, message.content);
 			});
 
 			// Per-miniclient frameId encodes the hubId, so it's a constant for the
@@ -253,6 +253,12 @@ const useHubs = defineStore('hubs', {
 						new Message(MessageType.AggregateUnreadState, { hubId: content.hubId, state: content.state }),
 						miniClientId + '_' + content.hubId,
 					);
+				});
+
+				// The active hub's miniclient is linked and does not sync, so this
+				// hub client is the only one that sees new messages for it.
+				messagebox.addCallback(iframeHubId, MessageType.UnreadMessages, (message: Message) => {
+					if (this.currentHub) sendNotification(this.currentHub.hubName, message.content);
 				});
 
 				// Tell the new hub's miniclient that it is now the active one
@@ -438,19 +444,34 @@ const useHubs = defineStore('hubs', {
 	},
 });
 
-function sendNotification(hubName: string) {
+/**
+ * Show a system notification for a new message in a hub, unless the user is looking at the client
+ * already: the badges tell them then.
+ */
+async function sendNotification(hubName: string, content: unknown) {
 	// The iOS app's WKWebView has no Notifications API at all, so check before using it.
-	if (!('Notification' in globalThis)) return;
+	if (!('Notification' in globalThis) || Notification.permission !== 'granted') return;
+	if (document.hasFocus()) return;
+
 	const img = `${import.meta.env.BASE_URL}img/icons/favicon-32x32.png`;
 	const i18n = setUpi18n();
-	const language = useSettings().language;
-	setLanguage(i18n, language);
+	setLanguage(i18n, useSettings().language);
 	const { t } = i18n.global;
-	new Notification(t('message.notification'), {
-		body: hubName,
-		icon: img,
-		badge: img,
-	});
+	// Older hub clients send no content, so every field may be missing.
+	const { kind, roomId, roomName } = (content || {}) as Partial<UnreadMessagesContent>;
+	let title = t('message.notification');
+	if (kind === 'private') title = t('message.notification_private');
+	else if (kind === 'mention' && roomName) title = t('message.notification_mention', { room: roomName });
+	else if (roomName) title = t('message.notification_room', { room: roomName });
+	const options: NotificationOptions = { body: hubName, icon: img, badge: img, data: { hubName, roomId } };
+
+	// Chrome on Android only shows notifications through a service worker. There is none in dev.
+	const registration = await navigator.serviceWorker?.getRegistration();
+	if (registration) {
+		await registration.showNotification(title, options);
+	} else {
+		new Notification(title, options);
+	}
 }
 
 /**

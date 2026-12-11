@@ -20,12 +20,15 @@ _Sort as in this example list
 - [NEW] A user can add an about description that shows up in the user details sidebar.
 - [NEW] Expert information can now be viewed in the user details sidebar.
 - [NEW] Expert/Steward invitations can be sent and accepted from the userdetails sidebar.
+- [NEW] Clicking browser notifications now brings the user to the room the notification is from.
 - [NEW] The app can open links to https://app.pubhubs.net.
 - [BUG] Fixed that hub and room links copied in the app did not work outside the app.
 - [IMPROVED] Better errormessages for videocalls
 - [IMPROVED] Redesigned the edit user form on the manage users page.
 - [IMPROVED] It is now possible to navigate to a room or user from the manageroles page sidebar.
 - [IMPROVED] The app now says when a hub is too old for it, instead of opening a hub that only half works.
+- [IMPROVED] Added more detailed browser notifications and notify per mention, room message and direct message instead of only one notificaiton per hub.
+- [IMPROVED] Browser notifications now work in Chrome and other Chromium-based browsers on Android.
 - [INTERNAL] MatrixRoom and MatrixEvent in Room.ts and PHEVENT.ts are made private and only accessed via these classes.
 - [INTERNAL] Move matrix-js-sdk imports to a single matrix import file.
 - [INTERNAL] Move ApiService to service folder.

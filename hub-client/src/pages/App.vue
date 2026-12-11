@@ -129,22 +129,16 @@
 	 * When this hub client is running inside the global client it is, by
 	 * definition, the currently active hub — its miniclient sibling is in
 	 * "linked" mode and does not run its own sync, and just mirrors what we
-	 * push to the parent. Fire AggregateUnreadState on every state change;
-	 * and on the read → unread transition also fire UnreadMessages so the
-	 * parent shows a desktop notification for this hub (that trigger used
-	 * to live in the miniclient, and moved here because a linked miniclient
-	 * no longer sees the transition itself).
+	 * push to the parent. Fire AggregateUnreadState on every state change.
+	 * (Notifications for new messages come from MatrixService.)
 	 *
 	 * Solo mode is skipped: the messagebox is a no-op there and there's no
 	 * parent to forward to. See the "Solo-mode desktop notifications for
 	 * hub client" follow-up task.
 	 */
-	watch(unreadState, (state, previous) => {
+	watch(unreadState, (state) => {
 		if (hubSettings.isSolo || !hubId) return;
 		messagebox.sendMessage(new Message(MessageType.AggregateUnreadState, { hubId, state }));
-		if (state === 'unread' && previous !== 'unread') {
-			messagebox.sendMessage(new Message(MessageType.UnreadMessages));
-		}
 	});
 
 	onMounted(async () => {
