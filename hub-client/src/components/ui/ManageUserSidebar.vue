@@ -91,7 +91,7 @@
 
 <script lang="ts" setup>
 	// Packages
-	import { type PropType, computed } from 'vue';
+	import { computed } from 'vue';
 	import { useI18n } from 'vue-i18n';
 
 	import FloatingActionButton from '@hub-client/components/elements/FloatingActionButton.vue';
@@ -111,7 +111,6 @@
 	import filters from '@hub-client/logic/core/filters';
 
 	// Models
-	import { type Administrator } from '@hub-client/models/hubmanagement/models/admin';
 	import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -124,7 +123,6 @@
 	const props = defineProps({
 		userId: { type: String, default: '' },
 		displayName: { type: String, default: '' },
-		administrator: { type: Object as PropType<Administrator | null>, default: null },
 		isAdmin: { type: Boolean, default: false },
 	});
 

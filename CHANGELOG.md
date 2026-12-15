@@ -31,6 +31,7 @@ _Sort as in this example list
 - [IMPROVED] Browser notifications now work in Chrome and other Chromium-based browsers on Android.
 - [INTERNAL] MatrixRoom and MatrixEvent in Room.ts and PHEVENT.ts are made private and only accessed via these classes.
 - [INTERNAL] Move matrix-js-sdk imports to a single matrix import file.
+- [INTERNAL] Remove hubmanagement folder and move used functionality to composable.
 - [INTERNAL] Move ApiService to service folder.
 
 ## 15 December 2026 - v3.6.3

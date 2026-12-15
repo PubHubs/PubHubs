@@ -4,10 +4,8 @@ import { api_matrix, api_synapse } from '@hub-client/logic/core/api';
 // Models
 import { type TEventReportDetail, type TEventReportsResponse } from '@hub-client/models/events/TEventReport';
 import { type TState } from '@hub-client/models/events/TStateEvent';
-import { type AccessToken } from '@hub-client/models/hubmanagement/types/authType';
-import { type RoomMembers } from '@hub-client/models/hubmanagement/types/roomMembers';
-import { type UserAccount } from '@hub-client/models/hubmanagement/types/userAccount';
-import { type TUserAccountList, type TUserJoinedRooms } from '@hub-client/models/users/TUser';
+import { type RoomMembers } from '@hub-client/models/rooms/TRoomMember';
+import { type AccessToken, type TUserAccountList, type TUserJoinedRooms } from '@hub-client/models/users/TUser';
 
 export class APIService {
 	/** See https://github.com/element-hq/synapse/blob/develop/docs/admin_api/user_admin_api.md#list-accounts
@@ -115,17 +113,6 @@ export class APIService {
 	 */
 	static async adminUserLogin(userId: string): Promise<AccessToken> {
 		return await api_synapse.apiPOST(api_synapse.apiURLS.usersAPIV1 + userId + '/login', {});
-	}
-
-	/**
-	 *  https://element-hq.github.io/synapse/latest/admin_api/user_admin_api.html#query-user-account
-	 *
-	 * @param userId User Id of the user to login
-	 * Get acccess token
-	 * TODO: Make object type - A service response type of status and message.
-	 */
-	static async adminQueryAccount(userId: string): Promise<UserAccount> {
-		return await api_synapse.apiGET(api_synapse.apiURLS.usersAPIV2 + userId);
 	}
 
 	/**

@@ -40,10 +40,12 @@
 	import Icon from '@hub-client/components/elements/Icon.vue';
 	import InlineSpinner from '@hub-client/components/ui/InlineSpinner.vue';
 
+	// Composables
+	import { useHubAdmin } from '@hub-client/composables/useHubAdmin';
+
 	import { findPowerLevelsContent, powerLevelOf } from '@hub-client/logic/utils/powerLevelUtils';
 
 	// Models
-	import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
 	// Logic
@@ -62,6 +64,7 @@
 	const user = useUser();
 	const pubhubs = usePubhubsStore();
 	const dialog = useDialog();
+	const { getRoomCreator } = useHubAdmin();
 	const modalHolder = dialog.newId();
 	const inProgress = ref<boolean>(false);
 
@@ -90,7 +93,7 @@
 
 		try {
 			// Get Room Creator Id
-			roomCreator.value = await ManagementUtils.getRoomCreator(props.roomId);
+			roomCreator.value = await getRoomCreator(props.roomId);
 
 			if (!roomCreator.value) {
 				dialog.confirm(t('errors.error'));

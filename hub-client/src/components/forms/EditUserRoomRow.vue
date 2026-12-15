@@ -144,7 +144,7 @@
 
 	// Models
 	import { ContextVariant, type MenuItem } from '@hub-client/models/components/contextMenu.models';
-	import { type UserRoomPermission } from '@hub-client/models/hubmanagement/types/roomPerm';
+	import { type UserRoomPermission } from '@hub-client/models/users/TUser';
 	import { UserPowerLevel } from '@hub-client/models/users/TUser';
 	import { type FieldOption } from '@hub-client/models/validation/TFormOption';
 
