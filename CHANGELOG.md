@@ -11,6 +11,10 @@ _Sort as in this example list
 - _[TYPO] - If a translation/typo in the UI has been changed or implemented_
 - _[INTERNAL] - Code changes not affecting functionality_
 
+## 15 December 2026 - v3.6.3
+
+- [INTERNAL] Update: yivi 1.3.1 -> yivi 1.7.1
+
 ## 09 December 2026 - v3.6.2
 
 - [HOTFIX] Fix transcryptor version number
