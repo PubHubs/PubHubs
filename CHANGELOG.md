@@ -33,6 +33,10 @@ _Sort as in this example list
 - [INTERNAL] Move matrix-js-sdk imports to a single matrix import file.
 - [INTERNAL] Move ApiService to service folder.
 
+## 15 December 2026 - v3.6.3
+
+- [INTERNAL] Update: yivi 1.3.1 -> yivi 1.7.1
+
 ## 09 December 2026 - v3.6.2
 
 - [HOTFIX] Fix transcryptor version number
