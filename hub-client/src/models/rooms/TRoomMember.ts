@@ -7,3 +7,9 @@ export type TRoomMember = {
 	user?: TUser;
 	userId: string;
 };
+
+// Synapse admin API room members response
+export type RoomMembers = {
+	members: string[];
+	total: number;
+};

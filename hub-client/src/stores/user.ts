@@ -16,7 +16,6 @@ import { createLogger } from '@hub-client/logic/logging/Logger';
 
 // Models
 import { MatrixType, OnboardingType } from '@hub-client/models/constants';
-import { Administrator } from '@hub-client/models/hubmanagement/models/admin';
 import { EventType, type MSC3575RoomData, User } from '@hub-client/models/matrix/TMatrix';
 import { UserRole } from '@hub-client/models/users/TUser';
 
@@ -48,7 +47,6 @@ const defaultUser = {} as PHUser;
 type State = {
 	userId: string | null;
 	usersProfile: Map<string, UserProfile>; // Key-value pairs of users. Key=UserId.
-	administrator: Administrator | null;
 	isAdministrator: boolean;
 	adminStatusLoaded: boolean;
 	needsOnboarding: boolean;
@@ -109,7 +107,6 @@ function queueProfileUpdate(userId: string, update: () => Promise<void>): Promis
 const useUser = defineStore('user', {
 	state: (): State => ({
 		userId: null,
-		administrator: null,
 		usersProfile: new Map<string, UserProfile>(),
 		isAdministrator: false,
 		adminStatusLoaded: false,
@@ -376,7 +373,6 @@ const useUser = defineStore('user', {
 				// still we need to check the returnvalue for when it might be succesfully returned as false
 				const isAdmin = await useMatrixService().isSynapseAdministrator();
 				if (isAdmin) {
-					this.administrator = new Administrator();
 					this.isAdministrator = true;
 				} else {
 					this.isAdministrator = false;

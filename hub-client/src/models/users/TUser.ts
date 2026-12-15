@@ -76,4 +76,17 @@ type TUserJoinedRooms = {
 	total: number;
 };
 
-export { TUser, TUserAccount, TUserAccountList, UserRole, UserPowerLevel, UserAction, UserRoleActions, TUserJoinedRooms };
+type AccessToken = {
+	access_token: string;
+};
+
+// A user's power level in one room, next to the hub admin's own
+type UserRoomPermission = {
+	room_id: string;
+	room_name: string;
+	room_pl: number;
+	public: boolean;
+	admin_permission: number;
+};
+
+export { AccessToken, TUser, TUserAccount, TUserAccountList, UserRole, UserPowerLevel, UserAction, UserRoleActions, TUserJoinedRooms, UserRoomPermission };

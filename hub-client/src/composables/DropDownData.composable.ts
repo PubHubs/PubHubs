@@ -2,11 +2,11 @@
 import { useI18n } from 'vue-i18n';
 
 // Composables
+import { useHubAdmin } from '@hub-client/composables/useHubAdmin';
 import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
 
 // Models
 import { DisclosurePurpose } from '@hub-client/models/components/signedMessages';
-import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
 import { EventType } from '@hub-client/models/matrix/TMatrix';
 import { RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { type TPublicRoom } from '@hub-client/models/rooms/TPublicRoom';
@@ -164,7 +164,7 @@ const useDropDownData = () => {
 		// Try admin API first, fall back to steward method
 		if (userStore.isAdministrator) {
 			try {
-				users = await ManagementUtils.getUsersAccounts();
+				users = await useHubAdmin().getUsersAccounts();
 			} catch {
 				// Fall back to steward method if admin API fails
 				users = fetchUsersFromModeratedRooms();

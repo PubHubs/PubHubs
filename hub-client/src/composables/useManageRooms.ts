@@ -5,13 +5,13 @@ import { onBeforeRouteLeave, useRoute } from 'vue-router';
 
 // Composables
 import { useRoles } from '@hub-client/composables/roles.composable';
+import { useHubAdmin } from '@hub-client/composables/useHubAdmin';
 import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 
 import { router } from '@hub-client/logic/core/router';
 import { getRoomMembers } from '@hub-client/logic/utils/roomUtils';
 
 // Models
-import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
 import { DirectRooms, type RoomType } from '@hub-client/models/rooms/TBaseRoom';
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -32,6 +32,7 @@ export function useManageRooms() {
 	const sidebar = useSidebar();
 	const route = useRoute();
 	const { userPowerLevel } = useRoles();
+	const { getRoomCreator, roomCreatorIsMember } = useHubAdmin();
 
 	const showPastMemberPanel = ref(false);
 	const currentRoomId = ref('');
@@ -177,14 +178,14 @@ export function useManageRooms() {
 		try {
 			await APIService.makeRoomAdmin(roomId, userId);
 		} catch {
-			const roomCreator = await ManagementUtils.getRoomCreator(roomId);
+			const roomCreator = await getRoomCreator(roomId);
 			if (roomCreator === user.userId) {
 				await pubhubs.joinRoom(roomId);
 				return;
 			}
 
 			// This will happen in case of abandon room i.e., rooms without room admin.
-			const isMember = await ManagementUtils.roomCreatorIsMember(roomId);
+			const isMember = await roomCreatorIsMember(roomId);
 			// Creator is not a member of the room, so we show past admin to join.
 			if (!isMember) {
 				showPastMemberPanel.value = true;

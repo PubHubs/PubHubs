@@ -28,7 +28,7 @@
 			class="text-on-surface-dim text-label-small pb-200"
 			:class="isMobile ? 'px-150' : 'px-200'"
 		>
-			{{ administrator ? t('admin.user_perm_public_only') : t('admin.user_perm_moderated_only') }}
+			{{ isAdmin ? t('admin.user_perm_public_only') : t('admin.user_perm_moderated_only') }}
 		</p>
 
 		<InlineSpinner v-if="loading" />
@@ -98,13 +98,12 @@
 
 	// Composables
 	import { hasModerationActions } from '@hub-client/composables/moderation/member-moderation.composable';
+	import { useHubAdmin } from '@hub-client/composables/useHubAdmin';
 	import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
 	import { useUserRooms } from '@hub-client/composables/useUserRooms';
 
 	// Models
-	import { type Administrator } from '@hub-client/models/hubmanagement/models/admin';
-	import { type UserRoomPermission } from '@hub-client/models/hubmanagement/types/roomPerm';
-	import { UserPowerLevel } from '@hub-client/models/users/TUser';
+	import { UserPowerLevel, type UserRoomPermission } from '@hub-client/models/users/TUser';
 
 	// Logic
 	import { APIService } from '@hub-client/services/api.service';
@@ -118,14 +117,14 @@
 	import { useUser } from '@hub-client/stores/user';
 
 	// Props
-	// Without an administrator the current user is a steward, who can only manage the rooms they moderate.
+	// A non-admin is a steward, who can only manage the rooms they moderate.
 	const props = withDefaults(
 		defineProps<{
-			administrator?: Administrator | null;
+			isAdmin?: boolean;
 			userId: string;
 		}>(),
 		{
-			administrator: null,
+			isAdmin: false,
 		},
 	);
 
@@ -137,6 +136,7 @@
 	const dialog = useDialog();
 	const pubhubs = usePubhubsStore();
 	const { powerLevel } = usePowerLevels();
+	const { changePermission, getUserRoomPermissions } = useHubAdmin();
 	const user = useUser();
 	const rooms = useRooms();
 	const settings = useSettings();
@@ -189,8 +189,8 @@
 			rowError.value = {};
 		}
 		try {
-			if (props.administrator) {
-				const roomsPerm = await props.administrator.showUserPermissions(props.userId);
+			if (props.isAdmin) {
+				const roomsPerm = await getUserRoomPermissions(props.userId);
 				// Only display public rooms and not chat.
 				listUserRooms.value = roomsPerm.filter((room) => room.public === true);
 
@@ -258,8 +258,8 @@
 			if (!wasMember) {
 				await pubhubs.joinRoom(roomId);
 			}
-			if (props.administrator) {
-				await props.administrator.changePermission(props.userId, roomId, newPl);
+			if (props.isAdmin) {
+				await changePermission(props.userId, roomId, newPl);
 			} else {
 				await matrixService.setPowerLevel(roomId, props.userId, newPl);
 			}
@@ -268,7 +268,7 @@
 			return true;
 		} catch {
 			room.room_pl = prevPl;
-			rowError.value[roomId] = props.administrator ? t('admin.not_admin_perm_msg') : t('admin.user_perm_change_failed');
+			rowError.value[roomId] = props.isAdmin ? t('admin.not_admin_perm_msg') : t('admin.user_perm_change_failed');
 			return false;
 		} finally {
 			if (!wasMember) {
@@ -308,7 +308,7 @@
 
 	// The room's power levels keep a hub admin who left the room as admin, but only a member can use those rights
 	const canBecomeRoomAdmin = (room: UserRoomPermission) =>
-		!!props.administrator && (room.admin_permission < UserPowerLevel.Admin || !adminJoinedRooms.value.includes(room.room_id));
+		props.isAdmin && (room.admin_permission < UserPowerLevel.Admin || !adminJoinedRooms.value.includes(room.room_id));
 
 	// The rooms whose row offers an action button, leaving out the link to the roles page
 	const hasActions = (room: UserRoomPermission) =>
@@ -317,7 +317,7 @@
 	// Matrix doesn't let a steward lower someone else at their own level, so stewards can't change other stewards.
 	const isLocked = (room: UserRoomPermission) => {
 		if (room.room_pl === UserPowerLevel.Admin) return true;
-		return !props.administrator && props.userId !== user.userId && room.room_pl >= room.admin_permission;
+		return !props.isAdmin && props.userId !== user.userId && room.room_pl >= room.admin_permission;
 	};
 
 	const lockedReason = (room: UserRoomPermission) =>
@@ -331,6 +331,6 @@
 	);
 	// A steward's list comes from synced state, which only shows a kick or ban once sync delivers it
 	watch(moderatedRooms, () => {
-		if (!props.administrator && !loading.value && savingRoomId.value === null) load({ silent: true });
+		if (!props.isAdmin && !loading.value && savingRoomId.value === null) load({ silent: true });
 	});
 </script>

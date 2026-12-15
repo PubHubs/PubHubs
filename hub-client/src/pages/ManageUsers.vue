@@ -67,7 +67,7 @@
 				</FilterableList>
 				<EditUserForm
 					v-else
-					:administrator="currentAdministrator"
+					:is-admin="isAdmin"
 					:user-id="selectedUserById!"
 					@close="closeUserInRoomForm"
 					@select-room="toggleUserSidebar"
@@ -85,7 +85,6 @@
 				<ManageUserSidebar
 					:user-id="selectedUserById ?? ''"
 					:display-name="selectedUserDisplayName ?? ''"
-					:administrator="currentAdministrator"
 					:is-admin="isAdmin"
 					@edit="openUserInRoomForm"
 					@disclose="openDisclosureForSelectedUser"
@@ -133,7 +132,6 @@
 		showAskDisclosureAttrsForm,
 		selectedUser,
 		isAdmin,
-		currentAdministrator,
 		displayNameWithSuffix,
 		asUserAccount,
 		openDisclosureForSelectedUser,

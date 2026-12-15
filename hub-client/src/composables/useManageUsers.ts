@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
 
 // Composables
+import { useHubAdmin } from '@hub-client/composables/useHubAdmin';
 import { usePowerLevels } from '@hub-client/composables/usePowerLevels';
 import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 
@@ -11,8 +12,6 @@ import { SidebarTab, useSidebar } from '@hub-client/composables/useSidebar';
 import { router } from '@hub-client/logic/core/router';
 
 // Models
-import { type Administrator } from '@hub-client/models/hubmanagement/models/admin';
-import { ManagementUtils } from '@hub-client/models/hubmanagement/utility/managementutils';
 import { EventType } from '@hub-client/models/matrix/TMatrix';
 import { type TUserAccount, UserPowerLevel } from '@hub-client/models/users/TUser';
 
@@ -40,7 +39,6 @@ export function useManageUsers() {
 	const selectedUser = ref<TUserAccount | null>(null);
 
 	const isAdmin = computed(() => user.isAdministrator);
-	const currentAdministrator = computed(() => user.administrator as unknown as Administrator | null);
 
 	watch(
 		() => sidebar.activeTab.value,
@@ -152,7 +150,7 @@ export function useManageUsers() {
 				} catch {
 					// Stewards can't list secured rooms via this endpoint
 				}
-				cachedHubUsers = await ManagementUtils.getUsersAccounts();
+				cachedHubUsers = await useHubAdmin().getUsersAccounts();
 			} else {
 				cachedHubUsers = await fetchStewardUsers();
 			}
@@ -214,7 +212,6 @@ export function useManageUsers() {
 		showAskDisclosureAttrsForm,
 		selectedUser,
 		isAdmin,
-		currentAdministrator,
 		displayNameWithSuffix,
 		asUserAccount,
 		openAskDisclosureForm,
