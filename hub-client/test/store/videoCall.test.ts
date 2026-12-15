@@ -262,39 +262,39 @@ describe('videoCall store', () => {
 			videoCall.eventId = '$start';
 			videoCall.changeAudioDevice = vi.fn().mockResolvedValue(undefined);
 			videoCall.changeVideoDevice = vi.fn().mockResolvedValue(undefined);
-			const addEndVideoCallMessage = vi.fn().mockResolvedValue(undefined);
+			const addVideoCallEndedEvent = vi.fn().mockResolvedValue(undefined);
 			const addVideoCallMessage = vi.fn().mockResolvedValue(undefined);
 			Object.assign(usePubhubsStore(), {
-				addEndVideoCallMessage,
+				addVideoCallEndedEvent,
 				addVideoCallMessage,
 				getEvent: vi.fn().mockResolvedValue({}),
 			});
-			return { videoCall, addEndVideoCallMessage, addVideoCallMessage };
+			return { videoCall, addVideoCallEndedEvent, addVideoCallMessage };
 		}
 
 		test('ends the call when nobody else is connected', async () => {
-			const { videoCall, addEndVideoCallMessage } = inCall([]);
+			const { videoCall, addVideoCallEndedEvent } = inCall([]);
 
 			await videoCall.leaveCall();
 
-			expect(addEndVideoCallMessage).toHaveBeenCalledOnce();
+			expect(addVideoCallEndedEvent).toHaveBeenCalledOnce();
 		});
 
 		test('keeps the call going for the others when someone else is still in it', async () => {
-			const { videoCall, addEndVideoCallMessage } = inCall(['@b:hub:DEV2']);
+			const { videoCall, addVideoCallEndedEvent } = inCall(['@b:hub:DEV2']);
 
 			await videoCall.leaveCall();
 
-			expect(addEndVideoCallMessage).not.toHaveBeenCalled();
+			expect(addVideoCallEndedEvent).not.toHaveBeenCalled();
 		});
 
-		test('in a direct message room, marks the original call message as ended and posts the end in the timeline', async () => {
-			const { videoCall, addEndVideoCallMessage, addVideoCallMessage } = inCall([], { isDirectMessageRoom: true });
+		test('in a direct message room, ends the call like in a room, without a visible end message', async () => {
+			const { videoCall, addVideoCallEndedEvent, addVideoCallMessage } = inCall([], { isDirectMessageRoom: true });
 
 			await videoCall.leaveCall();
 
-			expect(addEndVideoCallMessage).toHaveBeenCalledExactlyOnceWith('!room:hub', VideocallStateType.StartedEnded, '$start', expect.any(String));
-			expect(addVideoCallMessage).toHaveBeenCalledWith('!room:hub', VideocallStateType.Ended, expect.any(String), undefined);
+			expect(addVideoCallEndedEvent).toHaveBeenCalledExactlyOnceWith('!room:hub', '$start');
+			expect(addVideoCallMessage).toHaveBeenCalledExactlyOnceWith('!room:hub', VideocallStateType.Left, expect.any(String), undefined);
 			expect(usePubhubsStore().getEvent).not.toHaveBeenCalled();
 		});
 	});

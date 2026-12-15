@@ -913,29 +913,18 @@ const usePubhubsStore = defineStore('pubhubs', {
 		},
 
 		/**
-		 * Adds the message that a videocall was ended as an edit to the opening-message
-		 * @param roomId
-		 * @param videocallEventId
-		 * @param text
+		 * Marks a videocall as ended by referencing its start message.
+		 * A reference, unlike an edit, may be sent by anyone, so whoever leaves last can end the call.
+		 * Its own event type keeps it out of the timeline, the unread count and notifications.
 		 */
-		async addEndVideoCallMessage(roomId: string, state: VideocallStateType, videoCallEventId: string, text: string) {
-			const newContent: TVideoCallMessageEventContent = {
-				msgtype: PubHubsMgType.VideoCall,
-				body: text,
-				videocallstate: state,
-				timestamp: Date.now(),
-			};
+		async addVideoCallEndedEvent(roomId: string, startEventId: string) {
 			const content = {
-				...newContent,
-				// Fallback body for clients that don't understand edits (Matrix convention).
-				body: '* ' + (newContent.body ?? text),
-				'm.new_content': newContent,
 				[RelationType.RelatesTo]: {
-					rel_type: RelationType.Replace,
-					event_id: videoCallEventId,
+					rel_type: RelationType.Reference,
+					event_id: startEventId,
 				},
 			};
-			await useMatrixService().sendMessage(roomId, content);
+			await this.sendEventWithoutLocalEcho(roomId, PubHubsMgType.VideoCallEnded, content);
 		},
 
 		/**

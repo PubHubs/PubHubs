@@ -300,14 +300,6 @@
 	}
 
 	async function addPushRules() {
-		// Add a pushrule to make sure that events that modify a voting widget (poll or date picker) do not trigger unread messages and mentions.
-		const votingWidgetPushrule: IPushRule = {
-			actions: [],
-			conditions: [{ kind: ConditionKind.EventMatch, key: 'type', pattern: PubHubsInvisibleMsgType.VotingWidgetModify }],
-			default: false,
-			enabled: true,
-			rule_id: 'votingwidgetmodify',
-		};
 		const upsertPushRule = async (kind: PushRuleKind, ruleId: string, pushrule: IPushRule) => {
 			try {
 				await useMatrixService().deletePushRule(kind, ruleId);
@@ -322,7 +314,25 @@
 			}
 		};
 
+		// Add a pushrule to make sure that events that modify a voting widget (poll or date picker) do not trigger unread messages and mentions.
+		const votingWidgetPushrule: IPushRule = {
+			actions: [],
+			conditions: [{ kind: ConditionKind.EventMatch, key: 'type', pattern: PubHubsInvisibleMsgType.VotingWidgetModify }],
+			default: false,
+			enabled: true,
+			rule_id: 'votingwidgetmodify',
+		};
 		await upsertPushRule(PushRuleKind.Override, 'votingwidgetmodify', votingWidgetPushrule);
+
+		// Ending a videocall only changes how its start message is shown, it must not notify or count as unread
+		const videoCallEndedPushrule: IPushRule = {
+			actions: [],
+			conditions: [{ kind: ConditionKind.EventMatch, key: 'type', pattern: PubHubsInvisibleMsgType.VideoCallEnded }],
+			default: false,
+			enabled: true,
+			rule_id: 'videocallended',
+		};
+		await upsertPushRule(PushRuleKind.Override, 'videocallended', videoCallEndedPushrule);
 
 		if (settings.isFeatureEnabled(FeatureFlag.whisper)) {
 			const whisperNotifyForMePushrule: IPushRule = {

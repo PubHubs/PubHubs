@@ -1,15 +1,15 @@
 <template>
 	<div class="gap-050 flex items-center wrap-break-word">
 		<div class="overflow-hidden text-ellipsis">
-			{{ t(`videocall.state.${props.event.content.videocallstate}`) }}
+			{{ isStartMessage && callEnded ? t('videocall.state.ended') : t(`videocall.state.${props.event.content.videocallstate}`) }}
 		</div>
 		<VideoCallButton
-			v-if="!isThreadEvent && !callEnded && !inCall && hubSettings.videocallAvailable"
+			v-if="isStartMessage && !callEnded && !inCall && hubSettings.videocallAvailable"
 			:is-start-button="false"
 			@click="JoinVideoCall()"
 		></VideoCallButton>
 	</div>
-	<div v-if="props.event.content.videocallstate === VideocallStateType.Ended">{{ t('videocall.duration') }}: {{ duration }}</div>
+	<div v-if="isStartMessage && callEnded">{{ t('videocall.duration') }}: {{ duration }}</div>
 </template>
 
 <script setup lang="ts">
@@ -23,11 +23,12 @@
 
 	import { RelationType } from '@hub-client/models/constants';
 	import { type TMessageEvent, type TVideoCallMessageEventContent } from '@hub-client/models/events/TMessageEvent';
+	import { MatrixRTCSessionEvent } from '@hub-client/models/matrix/TMatrix';
 
 	import { useHubSettings } from '@hub-client/stores/hub-settings';
 	import { useRooms } from '@hub-client/stores/rooms';
 	import useVideoCall from '@hub-client/stores/videoCall';
-	import { MatrixRTCSessionEvent } from '@hub-client/models/matrix/TMatrix';
+	import { useMatrixService } from '@hub-client/services/matrix.service';
 
 	const props = defineProps<{
 		event: TMessageEvent<TVideoCallMessageEventContent>;
@@ -47,17 +48,24 @@
 	const currentRoom = rooms.currentRoom;
 	const rtcSession = currentRoom?.getMatrixRTCSession();
 
+	// Only the start message of a call (in the main timeline, also in DMs) shows Join, the ended state and the duration.
+	// Joined/Left messages (in the thread, or in the main timeline of a DM) just show their own state.
+	const isStartMessage = computed(
+		() => props.event.content?.['m.relates_to']?.rel_type !== RelationType.Thread && props.event.content.videocallstate === VideocallStateType.Started,
+	);
+
+	// Timestamp of the end event when fetched from the server (pagination does not fill related events)
+	const fetchedEndTs = ref<number | undefined>(undefined);
+
 	watch(
 		() => [currentRoom?.relatedEventsRevision.count, currentRoom?.latestVideoCall.eventId],
 		() => {
-			if (!isThreadEvent.value) checkHasCallEnded();
+			if (isStartMessage.value) checkHasCallEnded();
 		},
 	);
 
-	const isThreadEvent = computed(() => props.event.content?.['m.relates_to']?.rel_type === RelationType.Thread);
-
 	function onMemberShipsChanged() {
-		if (!isThreadEvent.value) checkHasCallEnded();
+		if (isStartMessage.value) checkHasCallEnded();
 	}
 
 	async function JoinVideoCall() {
@@ -68,8 +76,9 @@
 	}
 
 	onMounted(async () => {
-		if (!isThreadEvent.value) {
+		if (isStartMessage.value) {
 			rtcSession?.on(MatrixRTCSessionEvent.MembershipsChanged, onMemberShipsChanged);
+			await fetchEndEvent();
 			await checkHasCallEnded();
 			// A running call while this tab thinks calls are off: the hub admin may have switched them on since, so re-read the flags and let the Join button appear.
 			if (!callEnded.value && !hubSettings.videocallAvailable) void hubSettings.fetchHubInfo();
@@ -77,14 +86,46 @@
 	});
 
 	onUnmounted(() => {
-		if (!isThreadEvent.value) {
+		if (isStartMessage.value) {
 			rtcSession?.off(MatrixRTCSessionEvent.MembershipsChanged, onMemberShipsChanged);
 		}
 	});
 
+	// Earliest end event among the live related events (sorted oldest first); two last leavers at once may both send one.
+	function getEndTimestamp(): number | undefined {
+		return currentRoom?.getRelatedEvents(props.event.event_id).find((e) => e.type === PubHubsMgType.VideoCallEnded)?.timestamp;
+	}
+
+	/**
+	 * The end event of this call may not be loaded live (e.g. after scrolling back), so ask the server once.
+	 * On failure checkHasCallEnded falls back to 'Duration: Unknown'.
+	 */
+	async function fetchEndEvent() {
+		if (getEndTimestamp() !== undefined) return;
+		try {
+			const result = await useMatrixService().relations(
+				props.roomId,
+				props.event.event_id,
+				RelationType.Reference,
+				undefined,
+				PubHubsMgType.VideoCallEnded,
+			);
+			if (result.events.length) fetchedEndTs.value = Math.min(...result.events.map((e) => e.getTs()));
+		} catch {
+			// fallback in checkHasCallEnded
+		}
+	}
+
 	async function checkHasCallEnded() {
 		if (!currentRoom) return;
 
+		// Ended: the last leaver sent an end event referencing this start message
+		const endTs = getEndTimestamp() ?? fetchedEndTs.value;
+		if (endTs !== undefined) {
+			duration.value = calculateDuration(props.event.origin_server_ts, endTs);
+			callEnded.value = true;
+			return;
+		}
 		// catch all ended videocalls and calculate their duration
 		const relatedEvents = currentRoom.getRelatedEvents(props.event.event_id);
 		for (const event of relatedEvents) {

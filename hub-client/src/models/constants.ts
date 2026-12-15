@@ -63,6 +63,7 @@ enum RelationType {
 	InReplyTo = 'm.in_reply_to',
 	Thread = 'm.thread',
 	Replace = 'm.replace',
+	Reference = 'm.reference',
 	Annotation = 'm.annotation',
 	EventId = 'event_id',
 	Hide = 'hide',

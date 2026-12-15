@@ -403,18 +403,7 @@ const useVideoCall = defineStore('videoCall', {
 					try {
 						await this.rtc_session.leaveRoomSession(LeaveRoomSessionTimeout);
 						if (isLastMember && this.eventId) {
-							if (currentRoom.isDirectMessageRoom) {
-								// DirectMessageRooms cannot have threads: edit original videcallmessage and add end message
-								await pubhubs.addEndVideoCallMessage(
-									currentRoom.roomId,
-									VideocallStateType.StartedEnded,
-									this.eventId,
-									t('videocall.state.startedended'),
-								);
-								await pubhubs.addVideoCallMessage(currentRoom.roomId, VideocallStateType.Ended, t('videocall.state.ended'), undefined);
-							} else {
-								await pubhubs.addEndVideoCallMessage(currentRoom.roomId, VideocallStateType.Ended, this.eventId, t('videocall.state.ended'));
-							}
+							await pubhubs.addVideoCallEndedEvent(currentRoom.roomId, this.eventId);
 						}
 					} catch (error) {
 						errors.push(error);
