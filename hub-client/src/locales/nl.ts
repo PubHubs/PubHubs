@@ -1107,7 +1107,6 @@ const nl = {
 			joined: 'Is erbij gekomen',
 			left: 'Heeft het gesprek verlaten',
 			ended: 'Videogesprek beëindigd',
-			startedended: 'Videocall begonnen',
 		},
 		start_button: 'Start videogesprek',
 		start_screen_share: 'Deel je scherm',

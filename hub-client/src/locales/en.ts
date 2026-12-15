@@ -1123,7 +1123,6 @@ const en = {
 			joined: 'Has joined',
 			left: 'Has left',
 			ended: 'Videocall ended',
-			startedended: 'Videocall started',
 		},
 		start_button: 'Start video call',
 		start_screen_share: 'Share your screen',

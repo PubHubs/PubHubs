@@ -605,8 +605,8 @@ class MatrixService {
 		return this.client.getEventTimeline(timelineSet, eventId);
 	}
 
-	relations(roomId: string, eventId: string, relationType: string, from?: string) {
-		return this.client.relations(roomId, eventId, relationType, null, { dir: Direction.Backward, from });
+	relations(roomId: string, eventId: string, relationType: string, from?: string, eventType?: string) {
+		return this.client.relations(roomId, eventId, relationType, eventType ?? null, { dir: Direction.Backward, from });
 	}
 
 	fetchRoomEvent(roomId: string, eventId: string) {
