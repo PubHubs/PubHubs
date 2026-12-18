@@ -119,7 +119,7 @@ class HubDataResource(DirectServeJsonResource):
 
 						if not secured_room:
 							# Room removed but allowed_to_join_room row still present
-							await self._hub_store.remove_allowed_join_room_row(room_id, user_id)
+							await self._hub_store.remove_allowed_join_room_row(room_id, user_id, expired_only=False)
 							continue
 
 						if is_user_expired:

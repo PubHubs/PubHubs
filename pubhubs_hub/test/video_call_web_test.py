@@ -5,6 +5,7 @@ ever populated for secured rooms. VideoCallServlet must not require it for other
 room types, mirroring the user_may_join_room distinction in HubClientApi.joining().
 """
 
+import asyncio
 import sys
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -39,15 +40,27 @@ class FakePowerLevelsEvent:
         self.content = content
 
 
+class FakeMemberEvent:
+    def __init__(self, membership):
+        self.membership = membership
+
+
 class FakeModuleApi:
-    def __init__(self, power_levels=None):
+    def __init__(self, power_levels=None, membership="join"):
         self._power_levels = power_levels or {}
+        self._membership = membership
 
     async def get_user_by_req(self, request):
         return FakeUser()
 
     async def get_room_state(self, room_id, event_filter=None):
-        return {("m.room.power_levels", ""): FakePowerLevelsEvent({"users": self._power_levels})}
+        state = {("m.room.power_levels", ""): FakePowerLevelsEvent({"users": self._power_levels})}
+        if self._membership is not None:
+            state[("m.room.member", USER)] = FakeMemberEvent(self._membership)
+        return state
+
+    async def defer_to_thread(self, f, *args):
+        return await asyncio.to_thread(f, *args)
 
 
 class FakeStore:
@@ -84,8 +97,10 @@ class ResponseCapture:
         self.payload = payload
 
 
-def make_servlet(rooms=None, allowed=None, power_levels=None):
-    return VideoCallServlet({}, FakeStore(rooms=rooms, allowed=allowed), FakeModuleApi(power_levels=power_levels))
+def make_servlet(rooms=None, allowed=None, power_levels=None, membership="join"):
+    return VideoCallServlet(
+        {}, FakeStore(rooms=rooms, allowed=allowed), FakeModuleApi(power_levels=power_levels, membership=membership)
+    )
 
 
 async def call_get(servlet, room_id, available=True):
@@ -133,6 +148,13 @@ class VideoCallAuthorizationTest(IsolatedAsyncioTestCase):
         allowed = await servlet._may_use_video_call(USER, SECURED_ROOM)
         self.assertFalse(allowed)
 
+    async def test_non_member_of_non_secured_room_is_rejected(self):
+        """Otherwise anyone could join the call of any group or DM room by its id."""
+        for membership in (None, "leave", "invite"):
+            servlet = make_servlet(rooms={}, membership=membership)
+            allowed = await servlet._may_use_video_call(USER, DM_ROOM)
+            self.assertFalse(allowed, f"membership {membership!r} must not grant a video call")
+
 
 class VideoCallServletGetEndpointTest(IsolatedAsyncioTestCase):
     async def test_get_token_succeeds_for_non_secured_room(self):
@@ -141,6 +163,13 @@ class VideoCallServletGetEndpointTest(IsolatedAsyncioTestCase):
         response = await call_get(servlet, DM_ROOM)
 
         self.assertEqual(response.code, 200)
+
+    async def test_get_token_rejected_for_non_member(self):
+        servlet = make_servlet(rooms={}, membership=None)
+
+        response = await call_get(servlet, DM_ROOM)
+
+        self.assertEqual(response.code, 403)
 
     async def test_get_token_rejected_for_secured_room_without_disclosure(self):
         servlet = make_servlet(rooms={SECURED_ROOM: SECURED_ROOM_OBJ})
@@ -178,3 +207,20 @@ class VideoCallAvailabilityTest(IsolatedAsyncioTestCase):
 
         self.assertEqual(response.code, 403)
         self.assertEqual(response.payload, {"error": "Video calls are not available on this hub"})
+
+
+class VideoCallServletPostEndpointTest(IsolatedAsyncioTestCase):
+    async def test_create_room_runs_livekit_off_the_reactor_loop(self):
+        """run_until_complete on the reactor thread fails while a loop runs there and blocks it otherwise."""
+        created = []
+
+        async def fake_create_room(room_name):
+            created.append(room_name)
+
+        servlet = make_servlet(rooms={})
+
+        with patch.object(_video_call_web, "_create_room", fake_create_room):
+            response = await call_post(servlet, DM_ROOM)
+
+        self.assertEqual(response.code, 200)
+        self.assertEqual(created, [DM_ROOM])

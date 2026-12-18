@@ -53,30 +53,44 @@ async def assert_is_admin(
     return True
 
 
-def get_room_id_from_request(request: SynapseRequest) -> Optional[str]:
-    """Extract room_id from the request query parameters or body."""
-    if isinstance(request, dict):  # Test case scenario where request is a dict
-        room_id_bytes = request.get(b'room_id', [None])[0]
-    else:  # Normal case where request has 'args' attribute
-        room_id_bytes = request.args.get(b'room_id', [None])[0]
-
-    if room_id_bytes:
-        return room_id_bytes.decode('utf-8')
-
-    # Fall back to the body: some endpoints (e.g. PUT steward/secured_rooms) only
-    # carry the room_id there. 
+def _get_raw_room_id_from_body(request: SynapseRequest):
+    """The body's room_id as sent, of any type; None when absent or not JSON."""
     content = getattr(request, 'content', None)
     if content is None:
         return None
 
     try:
-        room_id = json.loads(content.read()).get('room_id')
+        body = json.loads(content.read())
+        return body.get('room_id') if isinstance(body, dict) else None
     except Exception:
         return None
     finally:
         content.seek(0)
 
-    return room_id if isinstance(room_id, str) else None
+
+def get_room_id_from_request(request: SynapseRequest) -> Optional[str]:
+    """Extract room_id from the request query parameters or body.
+
+    Raises:
+        BadRequestError: if query and body name different rooms, since handlers act on the body's room_id
+            and the power-level check must see that same room.
+    """
+    if isinstance(request, dict):  # Test case scenario where request is a dict
+        room_id_bytes = request.get(b'room_id', [None])[0]
+        return room_id_bytes.decode('utf-8') if room_id_bytes else None
+
+    room_id_bytes = request.args.get(b'room_id', [None])[0]
+    query_room_id = room_id_bytes.decode('utf-8') if room_id_bytes else None
+
+    # Some endpoints (e.g. PUT steward/secured_rooms) only carry the room_id in the body.
+    body_room_id = _get_raw_room_id_from_body(request)
+
+    if query_room_id and body_room_id is not None and body_room_id != query_room_id:
+        raise BadRequestError("room_id in query and body differ")
+
+    if query_room_id:
+        return query_room_id
+    return body_room_id if isinstance(body_room_id, str) else None
 
 def get_user_power_level(user_id: str, power_levels_dict: dict) -> int:
     """Extract the user's power level from the power levels dictionary.

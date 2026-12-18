@@ -206,6 +206,43 @@ class TestExpiredAccess(IsolatedAsyncioTestCase):
 
         self.assertEqual(self.api.membership_calls, [(USER, ROOM, "leave")])
 
+    async def test_dismissing_notification_removes_expired_row(self):
+        await self.store.allow(USER, ROOM, time.time())
+        self._expire()
+
+        await self.store.remove_allowed_join_room_row(ROOM, USER)
+
+        self.assertEqual(await self.store.user_join_time(USER), [])
+
+    async def test_active_member_cannot_remove_own_row_to_escape_expiry(self):
+        """The row is what the expiry sweep selects on; without it a stale member would never be kicked."""
+        await self._allow_stale()
+        self._join()
+
+        await self.store.remove_allowed_join_room_row(ROOM, USER)
+        await self.store.remove_from_room()
+
+        self.assertEqual(self.api.membership_calls, [(USER, ROOM, "leave")])
+
+    async def test_expired_member_whose_kick_failed_cannot_remove_own_row(self):
+        """A failed kick is retried by the next sweep, which needs the row."""
+        await self.store.allow(USER, ROOM, time.time())
+        self._expire()
+        self._join()
+
+        await self.store.remove_allowed_join_room_row(ROOM, USER)
+        await self.store.remove_from_room()
+
+        self.assertEqual(self.api.membership_calls, [(USER, ROOM, "leave")])
+
+    async def test_row_of_deleted_secured_room_can_be_removed_while_active(self):
+        """Cleanup for rooms that are no longer secured; the sweep never expires those rows."""
+        await self.store.allow(USER, ROOM, time.time())
+
+        await self.store.remove_allowed_join_room_row(ROOM, USER, expired_only=False)
+
+        self.assertEqual(await self.store.user_join_time(USER), [])
+
     async def test_remove_users_from_secured_room_leaves_other_rooms_alone(self):
         """Emptying one room must not kick users out of another, even expired ones.
 
