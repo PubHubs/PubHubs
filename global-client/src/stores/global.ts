@@ -394,6 +394,15 @@ const useGlobal = defineStore('global', {
 			this.pinnedHubs.splice(order, 1);
 		},
 
+		/** Move a pinned hub before another one, or to the end without beforeHubId. */
+		movePinnedHub(hubId: string, beforeHubId?: string) {
+			const from = this.pinnedHubs.findIndex((hub) => hub.hubId === hubId);
+			if (from < 0) return;
+			const [hub] = this.pinnedHubs.splice(from, 1);
+			const to = beforeHubId ? this.pinnedHubs.findIndex((pinnedHub) => pinnedHub.hubId === beforeHubId) : -1;
+			this.pinnedHubs.splice(to < 0 ? this.pinnedHubs.length : to, 0, hub);
+		},
+
 		addAccessTokenAndUserID(hubId: string, token: string, userId: string) {
 			const index = this.pinnedHubs.findIndex((hub) => hub.hubId === hubId);
 			this.pinnedHubs[index].accessToken = token;
