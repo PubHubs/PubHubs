@@ -30,6 +30,9 @@ const INDEXEDDB_PROBE_DB_NAME = 'pubhubs-storage-probe';
 // judgement about the platform — that judgement has already been made by the probe.
 const INDEXEDDB_STARTUP_TIMEOUT_MS = 30_000;
 
+// Sync waits for the crypto requests, so a stalled one must not hold it back for long.
+const CRYPTO_REQUEST_TIMEOUT_MS = 10_000;
+
 /**
  * Whether this context may use IndexedDB at all, decided by opening and discarding a tiny database.
  * Resolves `false` rather than rejecting: a blocked frame is an expected environment here, not an
@@ -89,9 +92,7 @@ class Authentication {
 	private baseUrl: string;
 	private clientUrl: string;
 	private client!: MatrixClient;
-
-	/** Whether this device's encryption started, so it can take part in anything end-to-end encrypted (today: video calls). Set by login(). */
-	public e2eeAvailable = false;
+	private indexedDBUsable?: Promise<boolean>;
 
 	constructor() {
 		this.baseUrl = CONFIG._env.HUB_URL;
@@ -171,7 +172,7 @@ class Authentication {
 	 * each session instead of using a persisted cache.
 	 */
 	private async _createSyncStore(): Promise<ICreateClientOpts['store']> {
-		if (!(await indexedDBIsUsable())) {
+		if (!(await this._indexedDBIsUsable())) {
 			logger.warn('IndexedDB is blocked or unresponsive in this context; using an in-memory store, so this session re-syncs from scratch');
 			return this._createMemoryStore();
 		}
@@ -192,6 +193,10 @@ class Authentication {
 		return memoryStore;
 	}
 
+	private _indexedDBIsUsable(): Promise<boolean> {
+		return (this.indexedDBUsable ??= indexedDBIsUsable());
+	}
+
 	// Every hub entry registers a new device, and a crypto store belongs to exactly one device.
 	private _cryptoDatabasePrefix(): string {
 		return `pubhubs-crypto-${this.user.userId}-${this.client.getDeviceId()}`;
@@ -201,14 +206,12 @@ class Authentication {
 	 * Delete the crypto stores of this user's earlier devices: those devices are gone, so their stores can never be used again.
 	 * Done at login because logging out happens in the global client, which cannot reach this hub's storage.
 	 */
-	private async _deleteStaleCryptoStores(): Promise<void> {
-		if (!window.indexedDB.databases) return;
-
+	private _deleteStaleCryptoStores(databaseNames: string[]): void {
 		const userPrefix = `pubhubs-crypto-${this.user.userId}-`;
 		const ownPrefix = `${this._cryptoDatabasePrefix()}::`;
 		try {
-			for (const { name } of await window.indexedDB.databases()) {
-				if (name?.startsWith(userPrefix) && !name.startsWith(ownPrefix)) {
+			for (const name of databaseNames) {
+				if (name.startsWith(userPrefix) && !name.startsWith(ownPrefix)) {
 					window.indexedDB.deleteDatabase(name);
 				}
 			}
@@ -218,22 +221,33 @@ class Authentication {
 	}
 
 	/**
+	 * @returns the names of this origin's IndexedDB databases, or null when the browser cannot list them
+	 */
+	private async _databaseNames(): Promise<string[] | null> {
+		if (!window.indexedDB.databases) return null;
+		try {
+			return (await window.indexedDB.databases()).flatMap(({ name }) => (name ? [name] : []));
+		} catch (error) {
+			logger.warn('Could not list IndexedDB databases', { error });
+			return null;
+		}
+	}
+
+	/**
 	 * Whether this device's crypto store is gone (e.g. browser storage cleared, or Safari purging iframe storage)
 	 * while Synapse still holds keys it uploaded earlier. If anything is uncertain, answers false.
 	 */
-	private async _deviceLostItsKeys(): Promise<boolean> {
-		if (!window.indexedDB.databases) return false;
+	private async _deviceLostItsKeys(databaseNames: string[] | null): Promise<boolean> {
+		if (!databaseNames || databaseNames.includes(`${this._cryptoDatabasePrefix()}::matrix-sdk-crypto`)) return false;
 
-		const storeName = `${this._cryptoDatabasePrefix()}::matrix-sdk-crypto`;
 		try {
-			const databases = await window.indexedDB.databases();
-			if (databases.some(({ name }) => name === storeName)) return false;
-
 			const userId = this.user.userId ?? '';
 			const deviceId = this.client.getDeviceId() ?? '';
-			const response = await api_matrix.apiPOST<{ device_keys?: Record<string, Record<string, unknown>> }>(api_matrix.apiURLS.keysQuery, {
-				device_keys: { [userId]: [deviceId] },
-			});
+			const response = await api_matrix.apiPOST<{ device_keys?: Record<string, Record<string, unknown>> }>(
+				api_matrix.apiURLS.keysQuery,
+				{ device_keys: { [userId]: [deviceId] } },
+				{ signal: AbortSignal.timeout(CRYPTO_REQUEST_TIMEOUT_MS) },
+			);
 			return !!response.device_keys?.[userId]?.[deviceId];
 		} catch (error) {
 			logger.warn('Could not check whether this device still has its encryption keys', { error });
@@ -242,20 +256,28 @@ class Authentication {
 	}
 
 	/**
-	 * Start client-side encryption, used for end-to-end encrypted video calls. Must run before the client starts
+	 * Start client-side encryption that is used for end-to-end encrypted video calls. The encryption must run before the client starts
 	 * syncing: matrix-js-sdk wires the crypto backend into the sync when startClient() runs.
-	 * Never throws — without encryption the hub still works, only video calls are unavailable.
+	 * Without encryption the hub still works, only videocalls will be unavailable.
 	 */
-	private async _initCrypto(): Promise<boolean> {
+	async initCrypto(): Promise<boolean> {
 		// The crypto store keeps its own IndexedDB database, independent of the sync store, and must survive a reload:
 		// an in-memory one would mint new identity keys for an existing device, which Synapse rejects.
-		if (!(await indexedDBIsUsable())) {
+		if (!(await this._indexedDBIsUsable())) {
 			logger.warn('No persistent storage in this context; end-to-end encrypted video calls are unavailable');
 			return false;
 		}
 
-		await this._deleteStaleCryptoStores();
-		if (await this._deviceLostItsKeys()) {
+		// Fetch and compile the crypto WASM (several MB) during the lookups below;
+		void import('@matrix-org/matrix-sdk-crypto-wasm').then((wasm) => wasm.initAsync()).catch(() => {});
+
+		const deviceId = await this._lookUpDeviceId();
+		if (!deviceId) return false;
+		this.client.deviceId = deviceId;
+
+		const databaseNames = await this._databaseNames();
+		if (databaseNames) this._deleteStaleCryptoStores(databaseNames);
+		if (await this._deviceLostItsKeys(databaseNames)) {
 			// Synapse refuses new keys for a device that already has some, so this device can never encrypt again.
 			// Asking the global client for a new access token gets this hub a fresh device.
 			logger.warn('This device lost its encryption keys; requesting a new device');
@@ -272,10 +294,26 @@ class Authentication {
 	}
 
 	/**
-	 * Actual login method
+	 * Ask Synapse which device this access token belongs to
+	 * @returns the device id, or null when it could not be found out
 	 */
+	private async _lookUpDeviceId(): Promise<string | null> {
+		// One attempt: sync waits for initCrypto(). A slow or failed lookup leaves calls off until the next reload.
+		try {
+			const { device_id: deviceId } = await api_matrix.apiGET<{ device_id?: string }>(api_matrix.apiURLS.whoami, {
+				signal: AbortSignal.timeout(CRYPTO_REQUEST_TIMEOUT_MS),
+			});
+			return deviceId ?? null;
+		} catch (error) {
+			logger.warn('Could not look up this device; end-to-end encrypted video calls are unavailable', { error });
+			return null;
+		}
+	}
 
-	async login(options: { withCrypto?: boolean } = {}) {
+	/**
+	 * Actual login method. Must not wait on the hub server: the hub has to open from its local cache while offline.
+	 */
+	async login() {
 		this.user = useUser();
 
 		// First check if we have an accesstoken stored
@@ -287,24 +325,17 @@ class Authentication {
 
 		auth.timelineSupport = true;
 
-		// The client must know the device Synapse issued with this token: per-device keys (e.g. video call E2EE) are addressed to it.
 		api_matrix.setAccessToken(auth.accessToken ?? '');
-		const [store, { device_id: deviceId }] = await Promise.all([
-			this._createSyncStore(),
-			api_matrix.apiGET<{ device_id: string }>(api_matrix.apiURLS.whoami),
-		]);
+		const store = await this._createSyncStore();
 
-		// Video call information supplied to synapse client about starting the video call.
-		const videoCallInfo = { deviceId, useE2eForGroupCall: true, useLivekitForGroupCalls: true };
+		// Video call information supplied to synapse client about starting the video call. The device id is filled in by initCrypto().
+		const videoCallInfo = { useE2eForGroupCall: true, useLivekitForGroupCalls: true };
 		// trackedFetch keeps the hub server's reachability state current (logic/core/reachability.ts).
 		const authWithVideoCallInfo = { ...auth, ...videoCallInfo, store, fetchFn: trackedFetch };
 
 		this.client = createClient(authWithVideoCallInfo);
 
 		if (this.client.baseUrl === this.baseUrl) {
-			if (options.withCrypto) {
-				this.e2eeAvailable = await this._initCrypto();
-			}
 			if (newToken === 'true' && auth.accessToken && auth.userId) {
 				this._storeAccessTokenAndUserId(auth.accessToken, auth.userId);
 			}

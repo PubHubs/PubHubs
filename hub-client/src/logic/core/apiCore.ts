@@ -13,6 +13,14 @@ type ApiOptions = {
 	signal?: AbortSignal;
 };
 
+// Per-call options of the apiGET/apiPOST helpers
+type RequestOptions = {
+	// Another user's token, sent instead of the shared one
+	accessToken?: string;
+	// Aborts the request; pass `AbortSignal.timeout(ms)` to give a call a deadline
+	signal?: AbortSignal;
+};
+
 type AllApiOptions = {
 	[index: string]: ApiOptions;
 };
@@ -88,16 +96,16 @@ class Api {
 		return this.etag;
 	}
 
-	async api<T>(url: string, options: ApiOptions = this.options.GET): Promise<T> {
-		if (this.accessToken) {
-			options.headers = { ...options.headers, Authorization: 'Bearer ' + this.accessToken };
+	async api<T>(url: string, options: ApiOptions = this.options.GET, accessToken: string = this.accessToken): Promise<T> {
+		if (accessToken) {
+			options.headers = { ...options.headers, Authorization: 'Bearer ' + accessToken };
 		}
 		// console.log(url);
 		// Throws NetworkError when the server can't be reached, see logic/core/networkError.ts.
 		const response = await trackedFetch(url, options as RequestInit);
 		if (!response.ok) {
-			// Handle 401 Unauthorized - trigger re-authentication
-			if (response.status === 401 && this.onUnauthorized) {
+			// Re-authenticate only when our own token was refused, not another user's
+			if (response.status === 401 && accessToken === this.accessToken && this.onUnauthorized) {
 				this.onUnauthorized();
 			}
 			try {
@@ -137,17 +145,14 @@ class Api {
 	}
 
 	/**
-	 * @param signal aborts the request; pass `AbortSignal.timeout(ms)` to give a call a deadline.
-	 *   Without one a request that never gets a response stays pending for the lifetime of the page.
+	 * @param options without a signal, a request that never gets a response stays pending for the lifetime of the page
 	 */
-	async apiGET<T>(url: string, signal?: AbortSignal): Promise<T> {
-		return this.api<T>(url, { ...this.options.GET, signal });
+	async apiGET<T>(url: string, { accessToken, signal }: RequestOptions = {}): Promise<T> {
+		return this.api<T>(url, { ...this.options.GET, signal }, accessToken);
 	}
 
-	async apiPOST<T>(url: string, data: unknown): Promise<T> {
-		const options = this.options.POST;
-		options.body = JSON.stringify(data);
-		return this.api<T>(url, options);
+	async apiPOST<T>(url: string, data: unknown, { accessToken, signal }: RequestOptions = {}): Promise<T> {
+		return this.api<T>(url, { ...this.options.POST, body: JSON.stringify(data), signal }, accessToken);
 	}
 
 	async apiPUT<T>(url: string, data: unknown, etag: boolean = false): Promise<T> {

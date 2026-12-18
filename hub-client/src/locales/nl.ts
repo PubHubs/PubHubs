@@ -1063,6 +1063,7 @@ const nl = {
 		e2ee_blocked_body:
 			'Videogesprekken zijn end-to-end versleuteld, en deze browser of sessie kan ze niet versleutelen. Probeer een recente versie van Chrome, Firefox of Safari, en zorg dat de site gegevens mag opslaan.',
 		e2ee_blocked_title: 'Versleutelde gesprekken zijn hier niet beschikbaar',
+		e2ee_starting: 'Versleuteling voorbereiden…',
 		enable_camera: 'Camera aanzetten',
 		exit: 'Sluiten',
 		exit_fullscreen: 'Volledig scherm sluiten',

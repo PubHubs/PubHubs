@@ -115,30 +115,14 @@ export class APIService {
 		return await api_synapse.apiPOST(api_synapse.apiURLS.usersAPIV1 + userId + '/login', {});
 	}
 
-	/**
-	 * Make one client-server call with another user's access token.
-	 *
-	 * Puts our own token back afterwards: `api_matrix` is shared, so leaving the impersonated
-	 * user's token on it would send every later call - room messages included - as that user.
-	 */
-	private static async withAccessToken<T>(accessToken: string, request: () => Promise<T>): Promise<T> {
-		const ownAccessToken = api_matrix.accessToken;
-		try {
-			api_matrix.setAccessToken(accessToken);
-			return await request();
-		} finally {
-			api_matrix.setAccessToken(ownAccessToken);
-		}
-	}
-
 	// Join the room with an access token of another admin
 	static async forceRoomJoin(roomId: string, accessToken: string) {
-		await APIService.withAccessToken(accessToken, () => api_matrix.apiPOST(api_matrix.apiURLS.join + roomId, {}));
+		await api_matrix.apiPOST(api_matrix.apiURLS.join + roomId, {}, { accessToken });
 	}
 
 	// Leave the room with an access token of another admin
 	static async forceRoomLeave(roomId: string, accessToken: string) {
-		await APIService.withAccessToken(accessToken, () => api_matrix.apiPOST(`${api_matrix.apiURLS.rooms}${encodeURIComponent(roomId)}/leave`, {}));
+		await api_matrix.apiPOST(`${api_matrix.apiURLS.rooms}${encodeURIComponent(roomId)}/leave`, {}, { accessToken });
 	}
 
 	/**
@@ -146,7 +130,7 @@ export class APIService {
 	 * See https://spec.matrix.org/latest/client-server-api/#post_matrixclientv3logout
 	 */
 	static async revokeAccessToken(accessToken: string) {
-		await APIService.withAccessToken(accessToken, () => api_matrix.apiPOST(api_matrix.apiURLS.logout, {}));
+		await api_matrix.apiPOST(api_matrix.apiURLS.logout, {}, { accessToken });
 	}
 
 	/**

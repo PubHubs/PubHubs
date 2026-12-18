@@ -13,11 +13,17 @@ import { Authentication } from '@hub-client/logic/core/authentication';
 import { MessageType, useMessageBox } from '@hub-client/stores/messagebox';
 
 const createClient = vi.hoisted(() => vi.fn());
+const initCryptoWasm = vi.hoisted(() => vi.fn());
 
 vi.mock('matrix-js-sdk', async (importOriginal) => {
 	const original = await importOriginal<typeof MatrixSdk>();
 	return { ...original, createClient: (opts: { baseUrl: string }) => createClient(opts) };
 });
+
+vi.mock('@matrix-org/matrix-sdk-crypto-wasm', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	initAsync: () => initCryptoWasm(),
+}));
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));
 afterAll(() => server.close());
@@ -32,27 +38,15 @@ describe('Authentication.login', () => {
 		window.history.replaceState({}, '', `/?${new URLSearchParams({ accessToken })}`);
 	});
 
-	test('creates the client with the device id Synapse reports for the access token', async () => {
-		server.use(
-			http.get('http://testing/_matrix/client/v3/account/whoami', ({ request }) => {
-				if (request.headers.get('Authorization') !== 'Bearer syt_token') {
-					return HttpResponse.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 });
-				}
-				return HttpResponse.json({ user_id: '@abc-123:testing', device_id: 'JKUGHYUMRE' });
-			}),
-		);
+	test('does not contact the hub server, so the hub opens while offline', async () => {
+		const requested = vi.fn();
+		server.use(http.all('http://testing/*', () => requested()));
 
-		await new Authentication().login();
+		await expect(new Authentication().login()).resolves.toMatchObject({ baseUrl: 'http://testing' });
 
+		expect(requested).not.toHaveBeenCalled();
 		expect(createClient).toHaveBeenCalledOnce();
-		expect(createClient.mock.calls[0][0]).toMatchObject({ userId: '@abc-123:testing', deviceId: 'JKUGHYUMRE' });
-	});
-
-	test('fails the login when Synapse cannot tell which device the token belongs to', async () => {
-		server.use(http.get('http://testing/_matrix/client/v3/account/whoami', () => HttpResponse.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 })));
-
-		await expect(new Authentication().login()).rejects.toThrow();
-		expect(createClient).not.toHaveBeenCalled();
+		expect(createClient.mock.calls[0][0]).toMatchObject({ userId: '@abc-123:testing' });
 	});
 });
 
@@ -94,18 +88,16 @@ function withUsableIndexedDB(existingDatabases: string[] = []) {
 	return { deleteDatabase };
 }
 
-describe('Authentication.login crypto', () => {
+describe('Authentication.initCrypto', () => {
 	const initRustCrypto = vi.fn();
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		setActivePinia(createPinia());
 		createClient.mockReset();
 		initRustCrypto.mockReset().mockResolvedValue(undefined);
-		createClient.mockImplementation((opts: { baseUrl: string; deviceId: string }) => ({
-			baseUrl: opts.baseUrl,
-			initRustCrypto,
-			getDeviceId: () => opts.deviceId,
-		}));
+		// A real client, so initCrypto() can set its device id and start its crypto.
+		const { createClient: realCreateClient } = await vi.importActual<typeof MatrixSdk>('matrix-js-sdk');
+		createClient.mockImplementation((opts: MatrixSdk.ICreateClientOpts) => Object.assign(realCreateClient(opts), { initRustCrypto }));
 		const accessToken = JSON.stringify({ token: 'syt_token', userId: '@abc-123:testing' });
 		window.history.replaceState({}, '', `/?${new URLSearchParams({ accessToken })}`);
 		acceptWhoami();
@@ -121,30 +113,56 @@ describe('Authentication.login crypto', () => {
 		withUsableIndexedDB();
 		const auth = new Authentication();
 
-		await auth.login({ withCrypto: true });
-
-		expect(initRustCrypto).toHaveBeenCalledWith({ cryptoDatabasePrefix: 'pubhubs-crypto-@abc-123:testing-JKUGHYUMRE' });
-		expect(auth.e2eeAvailable).toBe(true);
-	});
-
-	test('leaves encryption off when not asked, as the unread-only miniclient does', async () => {
-		withUsableIndexedDB();
-		const auth = new Authentication();
-
 		await auth.login();
 
-		expect(initRustCrypto).not.toHaveBeenCalled();
-		expect(auth.e2eeAvailable).toBe(false);
+		await expect(auth.initCrypto()).resolves.toBe(true);
+		expect(initRustCrypto).toHaveBeenCalledWith({ cryptoDatabasePrefix: 'pubhubs-crypto-@abc-123:testing-JKUGHYUMRE' });
 	});
 
-	test('leaves encryption off when this context cannot use IndexedDB', async () => {
-		// jsdom has no IndexedDB, as in a storage-blocked iframe.
+	test('starts loading the crypto WASM before the device lookup, so the two overlap', async () => {
+		withUsableIndexedDB();
+		initCryptoWasm.mockReset();
+		server.use(http.get('http://testing/_matrix/client/v3/account/whoami', () => HttpResponse.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 })));
 		const auth = new Authentication();
+		await auth.login();
 
-		await auth.login({ withCrypto: true });
+		await auth.initCrypto();
 
+		await vi.waitFor(() => expect(initCryptoWasm).toHaveBeenCalled());
+	});
+
+	test('leaves encryption off when Synapse cannot tell which device the token belongs to', async () => {
+		withUsableIndexedDB();
+		server.use(http.get('http://testing/_matrix/client/v3/account/whoami', () => HttpResponse.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 })));
+		const auth = new Authentication();
+		await auth.login();
+
+		await expect(auth.initCrypto()).resolves.toBe(false);
 		expect(initRustCrypto).not.toHaveBeenCalled();
-		expect(auth.e2eeAvailable).toBe(false);
+	});
+
+	test('leaves encryption off when the device lookup hits a network error, so sync can still start', async () => {
+		withUsableIndexedDB();
+		const whoami = vi.fn(() => HttpResponse.error());
+		server.use(http.get('http://testing/_matrix/client/v3/account/whoami', whoami));
+		const auth = new Authentication();
+		await auth.login();
+
+		await expect(auth.initCrypto()).resolves.toBe(false);
+		expect(whoami).toHaveBeenCalledTimes(1);
+		expect(initRustCrypto).not.toHaveBeenCalled();
+	});
+
+	test('leaves encryption off without asking the hub server when this context cannot use IndexedDB', async () => {
+		// jsdom has no IndexedDB, as in a storage-blocked iframe.
+		const whoami = vi.fn(() => HttpResponse.json({ user_id: '@abc-123:testing', device_id: 'JKUGHYUMRE' }));
+		server.use(http.get('http://testing/_matrix/client/v3/account/whoami', whoami));
+		const auth = new Authentication();
+		await auth.login();
+
+		await expect(auth.initCrypto()).resolves.toBe(false);
+		expect(whoami).not.toHaveBeenCalled();
+		expect(initRustCrypto).not.toHaveBeenCalled();
 	});
 
 	test("deletes the crypto stores of this user's earlier devices, which can never be used again", async () => {
@@ -156,7 +174,9 @@ describe('Authentication.login crypto', () => {
 			'pubhubs-db-@abc-123:testing',
 		]);
 
-		await new Authentication().login({ withCrypto: true });
+		const auth = new Authentication();
+		await auth.login();
+		await auth.initCrypto();
 
 		const deletedCryptoStores = deleteDatabase.mock.calls.map(([name]) => name).filter((name) => name.startsWith('pubhubs-crypto-'));
 		expect(deletedCryptoStores.sort()).toEqual([
@@ -170,30 +190,31 @@ describe('Authentication.login crypto', () => {
 		serverDeviceKeys(true);
 		const sendMessage = vi.spyOn(useMessageBox(), 'sendMessage').mockImplementation(() => {});
 		const auth = new Authentication();
+		await auth.login();
 
-		await auth.login({ withCrypto: true });
-
+		await expect(auth.initCrypto()).resolves.toBe(false);
 		expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: MessageType.RemoveAccessToken }));
 		expect(initRustCrypto).not.toHaveBeenCalled();
-		expect(auth.e2eeAvailable).toBe(false);
 	});
 
 	test('does not ask Synapse about the device when its crypto store is still there', async () => {
 		withUsableIndexedDB(['pubhubs-crypto-@abc-123:testing-JKUGHYUMRE::matrix-sdk-crypto']);
 		const queried = serverDeviceKeys(true);
 
-		await new Authentication().login({ withCrypto: true });
+		const auth = new Authentication();
+		await auth.login();
+		await auth.initCrypto();
 
 		expect(queried).not.toHaveBeenCalled();
 		expect(initRustCrypto).toHaveBeenCalled();
 	});
 
-	test('still logs in when encryption fails to start', async () => {
+	test('does not throw when encryption fails to start', async () => {
 		withUsableIndexedDB();
 		initRustCrypto.mockRejectedValue(new Error('wasm failed'));
 		const auth = new Authentication();
+		await auth.login();
 
-		await expect(auth.login({ withCrypto: true })).resolves.toMatchObject({ baseUrl: 'http://testing' });
-		expect(auth.e2eeAvailable).toBe(false);
+		await expect(auth.initCrypto()).resolves.toBe(false);
 	});
 });

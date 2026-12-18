@@ -61,7 +61,7 @@ function fakeRtcSession(memberships: Array<{ userId: string; deviceId: string }>
 }
 
 function enterCallRoom({
-	e2eeAvailable = true,
+	e2eeAvailable = true as boolean | null,
 	memberships = [] as Array<{ userId: string; deviceId: string }>,
 	isDirectMessageRoom = false,
 	powerLevels = { events: { 'org.matrix.msc3401.call.member': 0 } } as object | null,
@@ -203,6 +203,15 @@ describe('videoCall store', () => {
 			await expect(videoCall.connectToCall()).resolves.toBe(false);
 			expect(rtcSession.joinRTCSession).not.toHaveBeenCalled();
 			expect(livekit.rooms).toHaveLength(0);
+		});
+
+		test('waits instead of refusing for good while encryption is still starting', async () => {
+			const { rtcSession } = enterCallRoom({ e2eeAvailable: null });
+			const videoCall = useVideoCall();
+
+			expect(videoCall.e2eeStarting).toBe(true);
+			await expect(videoCall.connectToCall()).resolves.toBe(false);
+			expect(rtcSession.joinRTCSession).not.toHaveBeenCalled();
 		});
 
 		test('refuses to join in a browser without LiveKit E2EE support', async () => {
