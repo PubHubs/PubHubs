@@ -83,7 +83,8 @@ const usePubhubsStore = defineStore('pubhubs', {
 		Auth: new Authentication(),
 		publicRooms: [] as TPublicRoom[],
 		lastPublicCheck: 0,
-		e2eeAvailable: false,
+		// null while encryption is still starting: it waits for the hub server, which can take a while
+		e2eeAvailable: null as boolean | null,
 	}),
 
 	getters: {
@@ -106,10 +107,8 @@ const usePubhubsStore = defineStore('pubhubs', {
 		async login(options: { unreadOnly?: boolean } = {}) {
 			logger.debug('START PubHubs.login');
 			try {
-				// Crypto must start before sync; the unread-only miniclient never joins calls, so it skips it.
-				const _client = await this.Auth.login({ withCrypto: !options.unreadOnly });
+				const _client = await this.Auth.login();
 				if (!_client) throw new Error('Matrix client base URL does not match this hub');
-				this.e2eeAvailable = this.Auth.e2eeAvailable;
 
 				logger.debug('PubHubs.logged in (X) - started client');
 				const user = useUser();
@@ -120,7 +119,17 @@ const usePubhubsStore = defineStore('pubhubs', {
 				this.watchHubServer(baseUrl);
 				// Offline, matrix-js-sdk retries its first request (push rules) without any pause, so only
 				// start once the hub server answers. Not awaited: syncing runs in the background.
-				void whenReachable(baseUrl).then(() => startSync(options.unreadOnly ? SyncProfile.UnreadOnly : SyncProfile.Full));
+				// Crypto needs the hub server too and must start before sync; the unread-only miniclient
+				// never joins calls, so it skips it.
+				void whenReachable(baseUrl).then(async () => {
+					if (!options.unreadOnly) {
+						this.e2eeAvailable = await this.Auth.initCrypto().catch((error) => {
+							logger.error('Could not start encryption', { error });
+							return false;
+						});
+					}
+					startSync(options.unreadOnly ? SyncProfile.UnreadOnly : SyncProfile.Full);
+				});
 
 				logger.debug('PubHubs.logged in ()');
 

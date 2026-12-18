@@ -18,7 +18,14 @@
 					<span class="text-label-small text-on-surface-dim">{{ t('videocall.experimental_body') }}</span>
 				</div>
 				<div
-					v-if="videoCall.e2eeBlocked"
+					v-if="videoCall.e2eeStarting"
+					class="bg-surface rounded-base flex flex-col gap-100 p-200"
+					role="status"
+				>
+					<span class="text-label font-semibold">{{ t('videocall.e2ee_starting') }}</span>
+				</div>
+				<div
+					v-else-if="videoCall.e2eeBlocked"
 					class="bg-surface rounded-base flex flex-col gap-100 p-200"
 					role="alert"
 				>

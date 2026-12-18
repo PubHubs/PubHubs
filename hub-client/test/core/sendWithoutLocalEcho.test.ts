@@ -208,62 +208,25 @@ describe('APIService.sendRoomMessage', () => {
 	});
 });
 
-describe('APIService.forceRoomJoin', () => {
+describe("APIService calls with another admin's token", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
 		api_matrix.setAccessToken('');
 	});
 
-	// api_matrix is shared, so an impersonated token left behind would send later room messages
-	// - which now go over this very api - as that other admin.
-	test('restores our own access token afterwards', async () => {
+	// api_matrix is shared: the token goes with the call only, so concurrent calls still go out as us.
+	test('join, leave and revoke send the other token per call and leave our own in place', async () => {
 		api_matrix.setAccessToken('own-token');
-		vi.spyOn(api_matrix, 'apiPOST').mockResolvedValue({});
+		const apiPOST = vi.spyOn(api_matrix, 'apiPOST').mockResolvedValue({});
 
 		await APIService.forceRoomJoin(ROOM_ID, 'other-admin-token');
-
-		expect(api_matrix.accessToken).toEqual('own-token');
-	});
-
-	test('restores our own access token even when the join fails', async () => {
-		api_matrix.setAccessToken('own-token');
-		vi.spyOn(api_matrix, 'apiPOST').mockRejectedValue(new Error('boom'));
-
-		await expect(APIService.forceRoomJoin(ROOM_ID, 'other-admin-token')).rejects.toThrow('boom');
-
-		expect(api_matrix.accessToken).toEqual('own-token');
-	});
-});
-
-describe('APIService.forceRoomLeave and revokeAccessToken', () => {
-	afterEach(() => {
-		vi.restoreAllMocks();
-		api_matrix.setAccessToken('');
-	});
-
-	// The sync runs on our own token; an impersonation token left on a shared client stops it.
-	test('leave goes out with the other token and restores our own', async () => {
-		api_matrix.setAccessToken('own-token');
-		const sentWith: string[] = [];
-		const apiPOST = vi.spyOn(api_matrix, 'apiPOST').mockImplementation(async () => {
-			sentWith.push(api_matrix.accessToken);
-			return {};
-		});
-
 		await APIService.forceRoomLeave(ROOM_ID, 'other-admin-token');
+		await APIService.revokeAccessToken('other-admin-token');
 
-		expect(apiPOST).toHaveBeenCalledWith(`${api_matrix.apiURLS.rooms}${encodeURIComponent(ROOM_ID)}/leave`, {});
-		expect(sentWith).toEqual(['other-admin-token']);
-		expect(api_matrix.accessToken).toEqual('own-token');
-	});
-
-	test('restores our own access token when revoking fails', async () => {
-		api_matrix.setAccessToken('own-token');
-		const apiPOST = vi.spyOn(api_matrix, 'apiPOST').mockRejectedValue(new Error('boom'));
-
-		await expect(APIService.revokeAccessToken('other-admin-token')).rejects.toThrow('boom');
-
-		expect(apiPOST).toHaveBeenCalledWith(api_matrix.apiURLS.logout, {});
+		const options = { accessToken: 'other-admin-token' };
+		expect(apiPOST).toHaveBeenCalledWith(api_matrix.apiURLS.join + ROOM_ID, {}, options);
+		expect(apiPOST).toHaveBeenCalledWith(`${api_matrix.apiURLS.rooms}${encodeURIComponent(ROOM_ID)}/leave`, {}, options);
+		expect(apiPOST).toHaveBeenCalledWith(api_matrix.apiURLS.logout, {}, options);
 		expect(api_matrix.accessToken).toEqual('own-token');
 	});
 });

@@ -13,7 +13,6 @@ _Sort as in this example list
 
 ## Not merged yet
 
-- [IMPROVED] Hubs load faster the first time: the hub client image serves its scripts and WebAssembly gzip-compressed (about 4x smaller)
 - [BUG] The end message of a videocall was only shown when the user who started the call was the one who ended it
 - [BUG] Fixed cut-off Yivi QR-code on iOS Safari that prevents registration
 - [BUG] Fixed that a user had to disclose yivi credentials for a room they had already joined if they entered via the discover-room page
@@ -24,12 +23,14 @@ _Sort as in this example list
 - [NEW] Clicking browser notifications now brings the user to the room the notification is from.
 - [NEW] The app can open links to https://app.pubhubs.net.
 - [BUG] Fixed that hub and room links copied in the app did not work outside the app.
+- [IMPROVED] Hubs load faster the first time: the hub client image serves its scripts and WebAssembly gzip-compressed (about 4x smaller)
 - [IMPROVED] Better errormessages for videocalls
 - [IMPROVED] Redesigned the edit user form on the manage users page.
 - [IMPROVED] It is now possible to navigate to a room or user from the manageroles page sidebar.
 - [IMPROVED] The app now says when a hub is too old for it, instead of opening a hub that only half works.
 - [IMPROVED] Added more detailed browser notifications and notify per mention, room message and direct message instead of only one notificaiton per hub.
 - [IMPROVED] Browser notifications now work in Chrome and other Chromium-based browsers on Android.
+- [INTERNAL] Do not await the encryption of videocalls in the login function.
 - [INTERNAL] MatrixRoom and MatrixEvent in Room.ts and PHEVENT.ts are made private and only accessed via these classes.
 - [INTERNAL] Move matrix-js-sdk imports to a single matrix import file.
 - [INTERNAL] Remove hubmanagement folder and move used functionality to composable.

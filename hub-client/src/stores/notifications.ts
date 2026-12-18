@@ -25,10 +25,9 @@ export const useNotifications = defineStore('notifications', {
 		async fetchSecuredRoomNotifications(): Promise<TNotification[]> {
 			for (let attempt = 0; attempt < FETCH_MAX_ATTEMPTS; attempt++) {
 				try {
-					const newNotifications = await api_synapse.apiGET<TNotification[]>(
-						`${api_synapse.apiURLS.data}?data=removed_from_secured_room`,
-						AbortSignal.timeout(FETCH_TIMEOUT_MS),
-					);
+					const newNotifications = await api_synapse.apiGET<TNotification[]>(`${api_synapse.apiURLS.data}?data=removed_from_secured_room`, {
+						signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+					});
 
 					// Only add notifications that are not already in the list (by room_id and type)
 					newNotifications.forEach((n: TNotification) => {

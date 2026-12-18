@@ -1079,6 +1079,7 @@ const en = {
 		e2ee_blocked_body:
 			'Video calls are end-to-end encrypted, and this browser or session cannot encrypt them. Try a recent version of Chrome, Firefox or Safari, and make sure the site may store data.',
 		e2ee_blocked_title: 'Encrypted calls are not available here',
+		e2ee_starting: 'Preparing encryption…',
 		enable_camera: 'Turn on camera',
 		exit: 'Exit',
 		exit_fullscreen: 'Exit fullscreen',

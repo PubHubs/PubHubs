@@ -136,6 +136,11 @@ const useVideoCall = defineStore('videoCall', {
 			return !isE2EESupported() || !usePubhubsStore().e2eeAvailable;
 		},
 
+		/** Encryption may still come up, so joining waits instead of being refused for good. */
+		e2eeStarting(): boolean {
+			return isE2EESupported() && usePubhubsStore().e2eeAvailable === null;
+		},
+
 		/** Old rooms may lack a call.member powerlevel, a normal user then gets a 403 error and stays invisible in the call */
 		insufficientPowerlevel(): boolean {
 			const currentRoom = useRooms().currentRoom;
