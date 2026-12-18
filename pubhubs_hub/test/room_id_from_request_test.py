@@ -19,10 +19,12 @@ from unittest.mock import patch
 
 sys.path.append("modules")
 from pubhubs import _validation
-from pubhubs._constants import STEWARD
+from pubhubs._constants import ROOM_ADMIN, STEWARD
+from pubhubs._errors import BadRequestError
 from pubhubs._validation import get_room_id_from_request, user_validator
 
 ROOM_ID = "!securedroom:example.org"
+OTHER_ROOM_ID = "!ownroom:example.org"
 STEWARD_USER = "@steward:example.org"
 
 
@@ -50,8 +52,26 @@ class GetRoomIdFromRequestTest(TestCase):
 
         self.assertEqual(get_room_id_from_request(request), ROOM_ID)
 
-    def test_query_parameter_takes_precedence_over_body(self):
-        request = FakeRequest(room_id=ROOM_ID, body={"room_id": "!other:example.org"})
+    def test_same_room_id_in_query_and_body_is_accepted(self):
+        request = FakeRequest(room_id=ROOM_ID, body={"room_id": ROOM_ID})
+
+        self.assertEqual(get_room_id_from_request(request), ROOM_ID)
+
+    def test_different_room_id_in_query_and_body_is_rejected(self):
+        """Handlers act on the body's room_id, so checking the query's would let anyone pass with their own room."""
+        request = FakeRequest(room_id=ROOM_ID, body={"room_id": OTHER_ROOM_ID})
+
+        with self.assertRaises(BadRequestError):
+            get_room_id_from_request(request)
+
+    def test_non_string_body_room_id_next_to_query_is_rejected(self):
+        request = FakeRequest(room_id=ROOM_ID, body={"room_id": [ROOM_ID]})
+
+        with self.assertRaises(BadRequestError):
+            get_room_id_from_request(request)
+
+    def test_query_parameter_with_unrelated_body_is_accepted(self):
+        request = FakeRequest(room_id=ROOM_ID, body={"name": "new name"})
 
         self.assertEqual(get_room_id_from_request(request), ROOM_ID)
 
@@ -112,14 +132,16 @@ class FakePowerLevelsEvent:
 class FakeModuleApi:
     """Authenticated steward (power level 50) who is not a hub admin."""
 
-    def __init__(self, power_levels):
+    def __init__(self, power_levels, power_levels_by_room=None):
         self._power_levels = power_levels
+        self._power_levels_by_room = power_levels_by_room or {}
 
     async def get_user_by_req(self, request):
         return FakeUser()
 
     async def get_room_state(self, room_id, state_filter):
-        return {("m.room.power_levels", ""): FakePowerLevelsEvent(self._power_levels)}
+        power_levels = self._power_levels_by_room.get(room_id, self._power_levels)
+        return {("m.room.power_levels", ""): FakePowerLevelsEvent(power_levels)}
 
     async def is_user_admin(self, user_id):
         return False
@@ -175,4 +197,14 @@ class StewardBodyOnlyRequestTest(IsolatedAsyncioTestCase):
         _, capture = await self.call(servlet, FakeRequest(body={"room_id": ROOM_ID}))
 
         self.assertEqual(capture.code, 403)
+        self.assertIsNone(servlet.handled_body, "handler must not have run")
+
+    async def test_power_in_own_room_does_not_grant_access_to_body_room(self):
+        """Admin of their own room in ?room_id=, nobody in the body's room: the handler must not run."""
+        servlet = FakeServlet(FakeModuleApi({STEWARD_USER: 0}, {OTHER_ROOM_ID: {STEWARD_USER: ROOM_ADMIN}}))
+        request = FakeRequest(room_id=OTHER_ROOM_ID, body={"room_id": ROOM_ID})
+
+        _, capture = await self.call(servlet, request)
+
+        self.assertEqual(capture.code, 400)
         self.assertIsNone(servlet.handled_body, "handler must not have run")

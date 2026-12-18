@@ -500,13 +500,15 @@ class HubStore:
 
         # Scoped to this room: the hub-wide sweep would also touch users of other rooms.
         await self._kick_expired_members(result)
-    async def remove_allowed_join_room_row(self, room_id: str, user_id:str) -> None:
+    async def remove_allowed_join_room_row(self, room_id: str, user_id:str, expired_only: bool = True) -> None:
         """Remove a user from the allowed_to_join_room table.
 
         :param room_id: The room id of the notification that has been dismissed.
         :param user_id: The user that dismissed the expired secured room notification.
         The row will be removed from the allowed_to_join_room table
         so that the expired secured roomnotification will not be shown again.
+        :param expired_only: Only delete expired rows of users who left the room: any other row is what
+            the expiry sweep needs to (re)try kicking the user.
         """
 
         def remove_allowed_join_room_row_txn(
@@ -515,9 +517,14 @@ class HubStore:
                 user_id_txn: str) -> None:
             txn.execute(
                 """
-                DELETE FROM allowed_to_join_room WHERE room_id = ? AND user_id = ?
+                DELETE FROM allowed_to_join_room WHERE room_id = ? AND user_id = ? AND (? OR (
+                    user_expired = 1 AND NOT EXISTS (
+                        SELECT 1 FROM local_current_membership m
+                        WHERE m.room_id = ? AND m.user_id = ? AND m.membership = 'join'
+                    )
+                ))
                 """,
-                (room_id_txn, user_id_txn),
+                (room_id_txn, user_id_txn, not expired_only, room_id_txn, user_id_txn),
             )
 
         await self._module_api.run_db_interaction(

@@ -80,7 +80,7 @@ class StewardSecuredRoomsServlet(DirectServeJsonResource):
     async def _async_render_PUT(self, request: SynapseRequest, user_id: str) -> None:
         """Update a secured room.
 
-        The room_id in the request body is used to check steward power level.
+        The power-level check uses the body's room_id; a differing ?room_id= is rejected.
 
         Request body:
             room_id (required): The room to update

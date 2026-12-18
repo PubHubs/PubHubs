@@ -13,6 +13,9 @@ _Sort as in this example list
 
 ## Not merged yet
 
+- [SECURITY] Fixed that a member could avoid being removed from a secured room when their access expired.
+- [SECURITY] Fixed that users could get a video call token for a room they are not a member of.
+- [BUG] Fixed that starting a video call could block the hub server while it created the LiveKit room.
 - [BUG] The end message of a videocall was only shown when the user who started the call was the one who ended it
 - [BUG] Fixed cut-off Yivi QR-code on iOS Safari that prevents registration
 - [BUG] Fixed that a user had to disclose yivi credentials for a room they had already joined if they entered via the discover-room page

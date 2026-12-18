@@ -73,15 +73,22 @@ async def _create_room(room_name):
         livekit_api_key,
         livekit_api_secret,
     )
-    livekit_rooms = await lkapi.room.list_rooms(api.ListRoomsRequest())
+    try:
+        livekit_rooms = await lkapi.room.list_rooms(api.ListRoomsRequest())
 
-    for room in livekit_rooms.rooms:
-        if room.name == room_name:
-            return room
+        for room in livekit_rooms.rooms:
+            if room.name == room_name:
+                return room
 
-    room = await lkapi.room.create_room(api.CreateRoomRequest(name=room_name))
+        return await lkapi.room.create_room(api.CreateRoomRequest(name=room_name))
+    finally:
+        await lkapi.aclose()
 
-    await lkapi.aclose()
+
+async def _is_joined(module_api: ModuleApi, user_id: str, room_id: str) -> bool:
+    room_state = await module_api.get_room_state(room_id, [(EventTypes.Member, user_id)])
+    member_event = room_state.get((EventTypes.Member, user_id))
+    return member_event is not None and member_event.membership == "join"
 
 
 async def _call_is_active(room_name: str) -> bool:
@@ -134,6 +141,9 @@ class VideoCallServlet(DirectServeJsonResource):
         go through Yivi disclosure, so they never get a row in allowed_to_join_room.
         Exempt them by power level instead of requiring a grant that can't exist for them.
         """
+        if not await _is_joined(self.module_api, user_id, room_id):
+            return False
+
         secured_room = await self.store.get_secured_room(room_id)
         if not secured_room:
             return True
@@ -184,7 +194,8 @@ class VideoCallServlet(DirectServeJsonResource):
             return
 
         try:
-            asyncio.get_event_loop().run_until_complete(_create_room(room_name=room_name))
+            # Synapse runs on Twisted, not asyncio; give the LiveKit API its own loop in a worker thread.
+            await self.module_api.defer_to_thread(asyncio.run, _create_room(room_name=room_name))
             respond_with_json(request, 200, {}, True)
         except TypeError as e:
             logger.exception("Failed to create LiveKit room")
@@ -204,9 +215,7 @@ class VideoCallStatusServlet(DirectServeJsonResource):
         room_id = parse_string(request, "room_id", required=True)
 
         # Only joined members may see whether a call is going on.
-        room_state = await self.module_api.get_room_state(room_id, [(EventTypes.Member, user_id)])
-        member_event = room_state.get((EventTypes.Member, user_id))
-        if not member_event or member_event.membership != "join":
+        if not await _is_joined(self.module_api, user_id, room_id):
             respond_with_json(request, 403, {"error": "User is not a member of this room"}, True)
             return
 
