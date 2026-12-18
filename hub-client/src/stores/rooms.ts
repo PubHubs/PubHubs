@@ -42,6 +42,7 @@ import { type TSecuredRoom, type TSecuredRoomPublicMetadata } from '@hub-client/
 import { UserPowerLevel } from '@hub-client/models/users/TUser';
 
 import { useMatrixService } from '@hub-client/services/matrix.service';
+import { SecuredRoomService } from '@hub-client/services/securedRoom.service';
 
 // Stores
 import { Message, MessageType, useMessageBox } from '@hub-client/stores/messagebox';
@@ -609,7 +610,7 @@ const useRooms = defineStore('rooms', {
 		// Resolves the server-notices once and caches it, since it never changes.
 		getNoticeUserId(): Promise<string> {
 			if (!noticeUserIdPromise) {
-				noticeUserIdPromise = api_synapse.apiGET<string>(api_synapse.apiURLS.notice).catch((err) => {
+				noticeUserIdPromise = SecuredRoomService.fetchNoticeUserId().catch((err) => {
 					noticeUserIdPromise = null;
 					throw err;
 				});
@@ -658,19 +659,13 @@ const useRooms = defineStore('rooms', {
 
 		// Needs Admin token. Replaces the admin cache.
 		async fetchSecuredRooms() {
-			const result = await api_synapse.apiGET<Array<TSecuredRoom>>(api_synapse.apiURLS.securedRooms);
-			this.securedRooms = result;
-		},
-		// Needs Steward token (power level 50+)
-		async fetchSecuredRoomSteward(roomId?: string) {
-			const id = roomId ?? this.currentRoom?.roomId;
-			return await api_synapse.apiGET<TSecuredRoom>(`${api_synapse.apiURLS.stewardSecuredRooms}?room_id=${id}`);
+			this.securedRooms = await SecuredRoomService.fetchAll();
 		},
 
 		// Admin/Steward-only fetch: returns the full secured room (incl. allow-list values).
 		// Use this for the room editor.
 		async getSecuredRoomForEditor(roomId: string): Promise<TSecuredRoom | undefined> {
-			const room = await api_synapse.apiGET<TSecuredRoom>(`${api_synapse.apiURLS.stewardSecuredRooms}?room_id=${roomId}`);
+			const room = await SecuredRoomService.fetchFull(roomId);
 			if (!room) return undefined;
 
 			// Refresh admin cache so `securedRoomById(roomId)` reads the full data.
@@ -688,8 +683,7 @@ const useRooms = defineStore('rooms', {
 			const cached = this.publicSecuredRoomMetadata.get(roomId);
 			if (cached) return cached;
 
-			const jsonInString = await api_synapse.apiGET<string>(api_synapse.apiURLS.securedRoomPublicMetadata + '?room_id=' + roomId);
-			const fetchedRoom = JSON.parse(jsonInString) as TSecuredRoomPublicMetadata;
+			const fetchedRoom = await SecuredRoomService.fetchPublicMetadata(roomId);
 
 			this.publicSecuredRoomMetadata.set(roomId, fetchedRoom);
 			return fetchedRoom;
@@ -699,7 +693,7 @@ const useRooms = defineStore('rooms', {
 			if (!validSecuredRoomAttributes(room)) {
 				throw new Error('errors.no_valid_attribute');
 			}
-			const newRoom = await api_synapse.apiPOST<TSecuredRoom>(api_synapse.apiURLS.securedRooms, room);
+			const newRoom = await SecuredRoomService.create(room);
 			this.securedRooms.push(newRoom);
 			await this.fetchPublicRooms(true); // Force refresh so the new room is recognised as a secured room
 			const pubhubs = usePubhubsStore();
@@ -712,7 +706,7 @@ const useRooms = defineStore('rooms', {
 			if (!validSecuredRoomAttributes(room)) {
 				throw new Error('errors.no_valid_attribute');
 			}
-			const response = await api_synapse.apiPUT<{ modified: string }>(api_synapse.apiURLS.stewardSecuredRooms, room);
+			const response = await SecuredRoomService.update(room);
 			const modified_id = response.modified;
 			const pidx = this.securedRooms.findIndex((room) => room.room_id === modified_id);
 			if (pidx >= 0) {
@@ -748,9 +742,7 @@ const useRooms = defineStore('rooms', {
 		},
 
 		async removeSecuredRoom(room: TSecuredRoom) {
-			const response = await api_synapse.apiDELETE(api_synapse.apiURLS.securedRooms + '?room_id=' + room.room_id);
-			// @ts-expect-error -- response type from secured rooms API is untyped
-			const deleted_id = response.deleted;
+			const { deleted: deleted_id } = await SecuredRoomService.delete(room.room_id);
 
 			// replace admin/public caches with new arrays
 			this.securedRooms = this.securedRooms.filter((r) => r.room_id !== deleted_id);
@@ -782,7 +774,7 @@ const useRooms = defineStore('rooms', {
 		// Steward: kick all users from secured room (power level 50+)
 		async kickUsersFromSecuredRoom(roomId: string): Promise<void> {
 			try {
-				await api_synapse.apiPOST(`${api_synapse.apiURLS.stewardSecuredRooms}/remove_users`, { room_id: roomId });
+				await SecuredRoomService.removeAllUsers(roomId);
 			} catch (error) {
 				logger.error(`Could not kick all users from ${roomId}`, error);
 			}

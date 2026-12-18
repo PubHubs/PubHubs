@@ -34,6 +34,7 @@ _Sort as in this example list
 - [INTERNAL] Move matrix-js-sdk imports to a single matrix import file.
 - [INTERNAL] Remove hubmanagement folder and move used functionality to composable.
 - [INTERNAL] Move ApiService to service folder.
+- [INTERNAL] Move secured room endpoints to a new secured room service class.
 
 ## 15 December 2026 - v3.6.3
 

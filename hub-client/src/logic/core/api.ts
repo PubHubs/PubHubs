@@ -23,12 +23,16 @@ const handleUnauthorized = () => {
 };
 
 const api_synapse = new Api(BASE_URL + '/_synapse/', {
-	// Client APIs
+	// General API
+	hubPhInfo: 'client/.ph/info',
+
+	// Secured room APIs
 	securedRooms: 'client/secured_rooms',
 	notice: 'client/notices',
 	securedRoomPublicMetadata: 'client/secured_room/public_metadata',
+
+	// Videocall API
 	videoCall: 'client/videocall',
-	hubPhInfo: 'client/.ph/info',
 	videoCallStatus: 'client/videocall/status',
 
 	// Client Steward APIs
@@ -38,7 +42,7 @@ const api_synapse = new Api(BASE_URL + '/_synapse/', {
 	// Client Hub admin APIs
 	takeOverRoom: 'client/take_over_room',
 
-	// Client Hub settings
+	// Client Hub settings APIs
 	hub: 'client/hub',
 	hubLogo: 'client/hublogo',
 	hubSettings: 'client/hub/settings',
@@ -49,7 +53,7 @@ const api_synapse = new Api(BASE_URL + '/_synapse/', {
 	hubBanner: 'client/hub/banner',
 	hubBannerDefault: 'client/hub/default-banner',
 
-	// Client Hub data
+	// Client Hub data API
 	data: 'client/hub/data',
 
 	// Synapse Admin APIs
