@@ -31,5 +31,10 @@ export default {
 	// above fails the check, so `low` means every advisory needs either a fix or an entry below.
 	failOn: 'low',
 
-	ignore: [],
+	ignore: [
+		{
+			id: 'GHSA-rwwr-mcmf-whxp',
+			reason: 'The advisory is about parseBinary, which plist 3.x does not have: it only parses XML. @capacitor/cli, native-run and simple-plist all still require plist 3. Do not override it to 5: that returns Uint8Array instead of Buffer, which breaks `cap run ios` on a physical device.',
+		},
+	],
 };
